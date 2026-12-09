@@ -575,7 +575,7 @@ const QUIZ=[
 {d:'sec',q:'複数の AWS アカウントで、組織として特定のサービスの利用を一律に禁止したい。',a:'AWS Organizations のサービスコントロールポリシー（SCP）',w:['各アカウントの IAM ユーザーに、同じ IAM ポリシーをアタッチする','AWS Config のルールで違反を検出する','IAM のパスワードポリシーを設定する'],
  ex:'SCP は組織単位（OU）やアカウントに権限の上限を設定し、そのアカウントの管理者を含む全員に効きます（管理アカウントを除く）。Config は検出であって防止ではありません。'},
 {d:'sec',q:'プライベートサブネットの EC2 に、踏み台サーバーや SSH の受信ルールなしでログインして作業したい。',a:'AWS Systems Manager Session Manager',w:['EC2 にパブリック IP を付けて、SG で 22 番を開ける','NAT ゲートウェイ経由で SSH する','VPC ピアリングで社内とつなぐ'],
- ex:'Session Manager は SSM エージェントが外向きに接続する方式なので、受信ポートを開ける必要がありません。操作のログも残せます。インターネットに出られない VPC では、ssm・ssmmessages・ec2messages のインターフェイスエンドポイントを使います。'},
+ ex:'Session Manager は SSM エージェントが外向きに接続する方式なので、受信ポートを開ける必要がありません。操作のログも残せます。インターネットに出られない VPC では、ssm と ssmmessages のインターフェイスエンドポイントを使います（SSM エージェント 3.3.40.0 より前の版では ec2messages も必要です）。'},
 {d:'sec',q:'アカウント内の不審な API 呼び出しや、EC2 の暗号通貨マイニングのような通信を自動で検出したい。',a:'Amazon GuardDuty',w:['Amazon Inspector','Amazon Macie','AWS Trusted Advisor'],
  ex:'GuardDuty は CloudTrail、VPC フローログ、DNS ログなどを分析して脅威を検出します。Inspector は EC2 やコンテナイメージの脆弱性の検査、Macie は S3 の機密データの検出です。'},
 {d:'sec',q:'S3 に保存されている個人情報（氏名やクレジットカード番号など）を自動で見つけたい。',a:'Amazon Macie',w:['Amazon GuardDuty','AWS Security Hub','Amazon Detective'],
