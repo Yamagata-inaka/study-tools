@@ -201,6 +201,30 @@ tr.pass td:first-child{box-shadow:inset 3px 0 var(--ok)} tr.fail td:first-child{
 .filters button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 12px;font-size:12.5px}
 .filters button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
 .qstat{font-size:12.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.filters select{font:inherit;font-size:12.5px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);padding:3px 6px}
+.qtext{font-size:15px;line-height:1.75}
+.choice.picked{border-color:var(--acc);background:var(--acc-soft)}
+.choice .missed{margin-left:auto;flex:none;font-size:11px;font-weight:700;color:var(--ok)}
+/* 模擬試験 */
+.mockbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:var(--bg);padding:6px 0;font-size:13px}
+.mockbar .timer{margin-left:auto;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:600}
+.mflag{margin-left:auto;font-size:12.5px;cursor:pointer}
+.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px}
+.palette button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:5px;padding:4px 0;font:12px var(--f-mono)}
+.palette button.done{background:var(--acc-soft);border-color:var(--acc)}
+.palette button.flg{box-shadow:inset 0 0 0 2px var(--warn)}
+.palette button.cur{outline:2px solid var(--ink);outline-offset:1px}
+.mnote{padding-left:1.2em;margin:6px 0}
+.score{margin:4px 0 10px} .score b{font-size:28px;font-variant-numeric:tabular-nums}
+.mtab{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}
+.mtab th,.mtab td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+.mtab .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mbar{height:8px;min-width:70px;background:var(--grid);border-radius:4px;overflow:hidden}
+.mbar i{display:block;height:100%} .mbar i.hi{background:var(--ok)} .mbar i.mid{background:var(--warn)} .mbar i.lo{background:var(--ng)}
+details.rev{border:1px solid var(--line);border-radius:7px;padding:8px 10px;margin-top:6px;background:var(--paper)}
+details.rev summary{cursor:pointer;font-size:13px;line-height:1.6}
+details.rev .state{margin:0 8px 0 0}
+details.rev .explain{margin-top:8px;font-size:13px}
 .sheetwrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
 .sheet h3{margin:0 0 8px;font-size:14px}
 .sheet table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -236,7 +260,8 @@ tr.pass td:first-child{box-shadow:inset 3px 0 var(--ok)} tr.fail td:first-child{
   <nav class="modes" role="tablist" aria-label="学習の形式">
     <button role="tab" data-mode="build">構築演習<span class="n" id="n-build"></span></button>
     <button role="tab" data-mode="policy">ポリシー演習<span class="n" id="n-policy"></span></button>
-    <button role="tab" data-mode="quiz">四択<span class="n" id="n-quiz"></span></button>
+    <button role="tab" data-mode="quiz">問題演習<span class="n" id="n-quiz"></span></button>
+    <button role="tab" data-mode="mock">模擬試験<span class="n" id="n-mock"></span></button>
     <button role="tab" data-mode="sheet">早見表</button>
   </nav>
 
@@ -314,12 +339,18 @@ tr.pass td:first-child{box-shadow:inset 3px 0 var(--ok)} tr.fail td:first-child{
     </div>
   </section>
 
-  <!-- 四択 -->
+  <!-- 問題演習 -->
   <section id="v-quiz" hidden>
     <div class="qwrap">
       <div class="filters" id="qfilters"></div>
+      <div class="filters"><label for="qtask" class="note">タスク</label><select id="qtask"></select><span class="qstat" id="qstat"></span></div>
       <article class="ticket quizt" id="qcard"></article>
     </div>
+  </section>
+
+  <!-- 模擬試験 -->
+  <section id="v-mock" hidden>
+    <div class="qwrap" id="mock"></div>
   </section>
 
   <!-- 早見表 -->
@@ -332,13 +363,21 @@ tr.pass td:first-child{box-shadow:inset 3px 0 var(--ok)} tr.fail td:first-child{
 
 <script src="engine.js"></script>
 <script src="content.js"></script>
+<script src="bank-sec.js"></script>
+<script src="bank-res.js"></script>
+<script src="bank-perf.js"></script>
+<script src="bank-cost.js"></script>
 <script>
 "use strict";
 /* ================= 保存 ================= */
 const KEY='saa-drill-v1';
 const store={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
-const S=Object.assign({mode:'build',si:0,step:0,res:{},build:null,hist:[],pol:{i:0,res:{},drafts:{}},quiz:{dom:'all',res:{},order:null,pos:0}},store.get(KEY,{}));
+const S=Object.assign({mode:'build',si:0,step:0,res:{},build:null,hist:[],pol:{i:0,res:{},drafts:{}},quiz:{dom:'all',task:'',res:{},order:null,pos:0},mock:{cur:null,last:null,hist:[],seen:{}}},store.get(KEY,{}));
+/* 以前の版の四択の記録は QUIZ の番号（0〜39）をキーにしていた。問題集の ID（q01〜q40）に移す。 */
+for(const k of Object.keys(S.quiz.res)) if(/^\d+$/.test(k)){ S.quiz.res['q'+String(+k+1).padStart(2,'0')]=S.quiz.res[k]; delete S.quiz.res[k]; S.quiz.order=null; }
+if(S.quiz.order&&S.quiz.order.some(x=>typeof x!=='string')) S.quiz.order=null;
+if(S.quiz.task==null) S.quiz.task='';
 const save=()=>store.set(KEY,S);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -375,16 +414,18 @@ const totalSteps=STAGES.reduce((n,s)=>n+s.steps.length,0);
 const doneSteps=()=>Object.values(S.res).filter(r=>r.done).length;
 function renderOverall(){
   const pd=Object.values(S.pol.res).filter(r=>r.done).length, qd=Object.values(S.quiz.res).filter(r=>r.last).length;
-  $('#overall').innerHTML=`構築 <b>${doneSteps()}</b>/${totalSteps}　ポリシー <b>${pd}</b>/${POLICIES.length}　四択 正解 <b>${qd}</b>/${QUIZ.length}`;
-  $('#n-build').textContent=`${doneSteps()}/${totalSteps}`; $('#n-policy').textContent=`${pd}/${POLICIES.length}`; $('#n-quiz').textContent=`${qd}/${QUIZ.length}`;
+  const best=S.mock.hist.length?Math.max(...S.mock.hist.map(h=>Math.round(h.right/h.n*100))):null;
+  $('#overall').innerHTML=`構築 <b>${doneSteps()}</b>/${totalSteps}　ポリシー <b>${pd}</b>/${POLICIES.length}　問題 正解 <b>${qd}</b>/${BANK.length}${best!=null?`　模試 最高 <b>${best}</b>%`:''}`;
+  $('#n-build').textContent=`${doneSteps()}/${totalSteps}`; $('#n-policy').textContent=`${pd}/${POLICIES.length}`; $('#n-quiz').textContent=`${qd}/${BANK.length}`;
+  $('#n-mock').textContent=S.mock.cur?'受験中':S.mock.hist.length?`${S.mock.hist.length} 回`:'';
 }
 
 /* ================= 画面の切り替え ================= */
 function setMode(m){
   S.mode=m; save();
   for(const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-selected',String(b.dataset.mode===m));
-  for(const id of ['build','policy','quiz','sheet']) $('#v-'+id).hidden=id!==m;
-  if(m==='build') renderBuild(); if(m==='policy') renderPolicy(); if(m==='quiz') renderQuiz(); if(m==='sheet') renderSheets();
+  for(const id of ['build','policy','quiz','mock','sheet']) $('#v-'+id).hidden=id!==m;
+  if(m==='build') renderBuild(); if(m==='policy') renderPolicy(); if(m==='quiz') renderQuiz(); if(m==='mock') renderMock(); if(m==='sheet') renderSheets();
   renderOverall();
 }
 for(const b of document.querySelectorAll('.modes button')) b.onclick=()=>setMode(b.dataset.mode);
@@ -704,6 +745,7 @@ const GOPS=[
  ]],
  ['S3',[
   {l:'バケットポリシーを設定',c:'aws s3api put-bucket-policy',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'policy',l:'ポリシー（JSON）',t:'json'}]},
+  {l:'バケットポリシーを削除',c:'aws s3api delete-bucket-policy',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'}]},
   {l:'パブリックアクセスのブロック',c:'aws s3api put-public-access-block',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'public-access-block-configuration',l:'設定',t:'bpa'}]},
   {l:'バージョニング',c:'aws s3api put-bucket-versioning',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'versioning-configuration',l:'状態',t:'sel',ch:[['Status=Enabled','有効'],['Status=Suspended','停止']]}]},
  ]],
@@ -824,26 +866,167 @@ $('#pFmt').onclick=()=>{ try{ $('#ped').value=pj(JSON.parse($('#ped').value)); $
 $('#pAns').onclick=()=>{ $('#ped').value=pj(POLICIES[S.pol.i].answer); $('#ped').dispatchEvent(new Event('input')); };
 $('#pReset').onclick=()=>{ $('#ped').value=pj(POLICIES[S.pol.i].start); $('#ped').dispatchEvent(new Event('input')); $('#presult').innerHTML=testTable(POLICIES[S.pol.i],null); };
 
-/* ================= 四択 ================= */
+/* ================= 問題演習 ================= */
+const BYID=Object.fromEntries(BANK.map(q=>[q.id,q]));
+const domOf=q=>DOM_OF[q.t[0]];
+const LET='ABCDEFG';
+const sameSet=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+/* 選択肢のボタン。picks：選んだもの。reveal：正誤を見せる（見せるときは押せない） */
+function choicesHtml(q,order,picks,reveal){
+  return `<div class="choices">${order.map((c,i)=>{
+    const on=picks.includes(c), good=q.ok.includes(c);
+    const cls=reveal?(good?' correct':on?' wrong':' dim'):(on?' picked':'');
+    return `<button class="choice${cls}" data-i="${i}" aria-pressed="${on}"${reveal?' disabled':''}><span class="k">${LET[i]}</span><span class="ct">${esc(c)}</span>${reveal&&good&&!on?'<span class="missed">正解</span>':''}</button>`; }).join('')}</div>`;
+}
+/* 1 つ選ぶ問題は選び直し、複数選ぶ問題は切り替え（数を超えたら古い選択を外す） */
+function togglePick(q,picks,c){
+  if(q.ok.length===1) return [c];
+  if(picks.includes(c)) return picks.filter(x=>x!==c);
+  const p=[...picks,c]; return p.length>q.ok.length?p.slice(1):p;
+}
+function record(id,ok){ const prev=S.quiz.res[id]; S.quiz.res[id]={first:prev?prev.first:ok,last:ok}; }
+
 let qview=null;
-function quizPool(){ const d=S.quiz.dom; return QUIZ.map((q,i)=>i).filter(i=>d==='all'||(d==='miss'?S.quiz.res[i]&&!S.quiz.res[i].last:QUIZ[i].d===d)); }
+function quizPool(){
+  const {dom,task}=S.quiz, R=S.quiz.res;
+  return BANK.filter(q=>{
+    if(task&&q.t!==task) return false;
+    if(dom==='miss') return R[q.id]&&!R[q.id].last;
+    if(dom==='new') return !R[q.id];
+    return dom==='all'||domOf(q)===dom;
+  }).map(q=>q.id);
+}
 function renderQuiz(){
-  const pool=quizPool(); const doms=[['all','すべて'],...Object.entries(DOMAINS),['miss','間違えたもの']];
-  const answered=Object.keys(S.quiz.res).length, right=Object.values(S.quiz.res).filter(r=>r.last).length;
-  $('#qfilters').innerHTML=doms.map(([k,l])=>`<button data-d="${k}" aria-pressed="${S.quiz.dom===k}">${esc(l)}${k!=='all'&&k!=='miss'?` <small>${QUIZ.filter(q=>q.d===k).length}</small>`:''}</button>`).join('')+`<span class="qstat">解答 ${answered}/${QUIZ.length}・最後の解答で正解 ${right}</span>`;
+  const doms=[['all','すべて'],...Object.entries(DOMAINS),['new','未解答'],['miss','間違えたもの']];
+  $('#qfilters').innerHTML=doms.map(([k,l])=>`<button data-d="${k}" aria-pressed="${S.quiz.dom===k}">${esc(l)}${DOMAINS[k]?` <small>${BANK.filter(q=>domOf(q)===k).length}</small>`:''}</button>`).join('');
   for(const b of $('#qfilters').querySelectorAll('button')) b.onclick=()=>{ S.quiz.dom=b.dataset.d; S.quiz.order=null; qview=null; save(); renderQuiz(); };
-  if(!pool.length){ $('#qcard').innerHTML='<h3>この分類の問題はありません</h3><p class="note">「間違えたもの」は、最後の解答が不正解だった問題です。</p>'; return; }
-  if(!S.quiz.order||!S.quiz.order.every(i=>pool.includes(i))||S.quiz.order.length!==pool.length){ S.quiz.order=shuffle(pool); S.quiz.pos=0; save(); }
-  const qi=S.quiz.order[S.quiz.pos%S.quiz.order.length], q=QUIZ[qi];
-  if(!qview||qview.qi!==qi) qview={qi,choices:shuffle([q.a,...q.w]),pick:null};
-  const p=qview.pick;
-  $('#qcard').innerHTML=`<div class="thead"><span class="tag">${esc(DOMAINS[q.d])}</span><span class="tno">${S.quiz.pos%S.quiz.order.length+1} / ${S.quiz.order.length}</span>${S.quiz.res[qi]?`<span class="state ${S.quiz.res[qi].last?'o':'x'}">前回 ${S.quiz.res[qi].last?'正解':'不正解'}</span>`:''}</div>
-    <h3>${esc(q.q)}</h3><div class="choices">${qview.choices.map((c,i)=>`<button class="choice${p!=null?(c===q.a?' correct':c===p?' wrong':' dim'):''}" data-c="${esc(c)}"${p!=null?' disabled':''}><span class="k">${'ABCD'[i]}</span><span class="ct">${esc(c)}</span></button>`).join('')}</div>
-    ${p!=null?`<div class="result ${p===q.a?'good':'bad'}"><div class="verdict">${p===q.a?'正解':'不正解'}</div><div class="explain">${esc(q.ex)}</div></div><div class="tactions"><button class="btn primary" id="qNext">次の問題</button></div>`:''}`;
-  for(const b of $('#qcard').querySelectorAll('.choice:not(:disabled)')) b.onclick=()=>{ qview.pick=b.dataset.c; const ok=qview.pick===q.a; const prev=S.quiz.res[qi]; S.quiz.res[qi]={first:prev?prev.first:ok,last:ok}; save(); renderQuiz(); renderOverall(); };
-  const nb=$('#qNext'); if(nb) nb.onclick=()=>{ S.quiz.pos=(S.quiz.pos+1)%S.quiz.order.length; if(S.quiz.pos===0) S.quiz.order=shuffle(quizPool()); qview=null; save(); renderQuiz(); };
+  const sel=$('#qtask');
+  sel.innerHTML='<option value="">すべてのタスク</option>'+Object.entries(TASKS).map(([k,l])=>{
+    const qs=BANK.filter(q=>q.t===k), r=qs.filter(q=>S.quiz.res[q.id]?.last).length;
+    return `<option value="${k}"${S.quiz.task===k?' selected':''}>${k} ${esc(l)}（正解 ${r}/${qs.length}）</option>`; }).join('');
+  sel.onchange=()=>{ S.quiz.task=sel.value; S.quiz.order=null; qview=null; save(); renderQuiz(); };
+  $('#qstat').textContent=`解答 ${BANK.filter(q=>S.quiz.res[q.id]).length}/${BANK.length}・最後の解答で正解 ${BANK.filter(q=>S.quiz.res[q.id]?.last).length}`;
+  /* 出題の順は絞り込みを変えたときと一巡したときだけ作り直す（解答で「未解答」から外れても、解説を表示したままにするため） */
+  if(!S.quiz.order||!S.quiz.order.length||S.quiz.order.some(id=>!BYID[id])){ S.quiz.order=shuffle(quizPool()); S.quiz.pos=0; save(); }
+  const order=S.quiz.order;
+  if(!order.length){ $('#qcard').innerHTML='<h3>この条件の問題はありません</h3><p class="note">「未解答」はまだ一度も解いていない問題、「間違えたもの」は最後の解答が不正解だった問題です。</p>'; return; }
+  if(S.quiz.pos>=order.length) S.quiz.pos=0;
+  const id=order[S.quiz.pos], q=BYID[id], prev=S.quiz.res[id], multi=q.ok.length>1;
+  if(!qview||qview.id!==id) qview={id,order:shuffle([...q.ok,...q.ng]),picks:[],done:false};
+  const v=qview, good=v.done&&sameSet(v.picks,q.ok);
+  $('#qcard').innerHTML=`<div class="thead"><span class="tag">${esc(DOMAINS[domOf(q)])}</span><span class="tno">タスク ${q.t}　${S.quiz.pos+1} / ${order.length}</span>${prev?`<span class="state ${prev.last?'o':'x'}">前回 ${prev.last?'正解':'不正解'}</span>`:''}</div>
+    <h3 class="qtext">${esc(q.q)}</h3>${multi&&!v.done?`<p class="note">${q.ok.length} つ選んでから「解答する」を押します。</p>`:''}
+    ${choicesHtml(q,v.order,v.picks,v.done)}
+    ${v.done?`<div class="result ${good?'good':'bad'}"><div class="verdict">${good?'正解':'不正解'}</div><div class="explain">${esc(q.ex)}</div></div><div class="tactions"><button class="btn primary" id="qNext">次の問題</button></div>`
+      :multi?`<div class="tactions"><button class="btn primary" id="qAns"${v.picks.length===q.ok.length?'':' disabled'}>解答する</button></div>`:''}`;
+  const answer=()=>{ v.done=true; record(id,sameSet(v.picks,q.ok)); save(); renderQuiz(); renderOverall(); };
+  for(const b of $('#qcard').querySelectorAll('.choice:not(:disabled)')) b.onclick=()=>{ v.picks=togglePick(q,v.picks,v.order[+b.dataset.i]); if(multi) renderQuiz(); else answer(); };
+  const ab=$('#qAns'); if(ab) ab.onclick=answer;
+  const nb=$('#qNext'); if(nb) nb.onclick=()=>{ S.quiz.pos++; if(S.quiz.pos>=S.quiz.order.length){ S.quiz.order=shuffle(quizPool()); S.quiz.pos=0; } qview=null; save(); renderQuiz(); };
 }
 
+/* ================= 模擬試験 =================
+   試験ガイドの配分（分野 1〜4 ＝ 30・26・24・20%）で 65 問、130 分。途中では正誤を見せない。 */
+const MOCK_N={sec:20,res:17,perf:15,cost:13}, MOCK_MIN=130;
+let mockTimer=null;
+const fmtT=ms=>{ const s=Math.max(0,Math.ceil(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+/* 分野ごとに、これまでの模擬試験で出た回数の少ない問題から選ぶ（同じ回数の中では無作為） */
+function pickMock(){
+  const seen=S.mock.seen, ids=[];
+  for(const [d,n] of Object.entries(MOCK_N)){
+    const pool=shuffle(BANK.filter(q=>domOf(q)===d)).sort((a,b)=>(seen[a.id]||0)-(seen[b.id]||0));
+    ids.push(...pool.slice(0,n).map(q=>q.id));
+  }
+  return shuffle(ids);
+}
+function startMock(){
+  const ids=pickMock();
+  S.mock.cur={ids,order:Object.fromEntries(ids.map(id=>[id,shuffle([...BYID[id].ok,...BYID[id].ng])])),ans:{},flag:{},pos:0,start:Date.now(),limit:MOCK_MIN*60000};
+  save(); renderMock(); renderOverall();
+}
+function finishMock(){
+  const c=S.mock.cur; if(!c) return;
+  const per={}, task={}; let right=0;
+  const add=(o,k,ok)=>{ o[k]=o[k]||[0,0]; o[k][1]++; if(ok) o[k][0]++; };
+  const items=c.ids.filter(id=>BYID[id]).map(id=>{
+    const q=BYID[id], a=c.ans[id]||[], ok=sameSet(a,q.ok);
+    if(ok) right++; add(per,domOf(q),ok); add(task,q.t,ok);
+    record(id,ok); S.mock.seen[id]=(S.mock.seen[id]||0)+1;
+    return {id,a,ok}; });
+  const r={at:Date.now(),n:items.length,right,per,task,used:Math.min(Date.now()-c.start,c.limit)};
+  S.mock.hist.push(r); if(S.mock.hist.length>30) S.mock.hist.shift();
+  S.mock.last={...r,items,order:c.order}; S.mock.cur=null;
+  save(); renderMock(); renderOverall();
+}
+function mockIntro(){
+  const rounds=Math.min(...Object.entries(MOCK_N).map(([d,n])=>Math.floor(BANK.filter(q=>domOf(q)===d).length/n)));
+  return `<article class="ticket"><h3>模擬試験（65 問・130 分）</h3>
+  <p>試験ガイドの配分で、問題集の ${BANK.length} 問から 65 問を選びます（分野 1：20 問、分野 2：17 問、分野 3：15 問、分野 4：13 問）。これまでに出た回数の少ない問題を優先するので、${rounds} 回目まではほぼ重なりません。途中では正誤を表示せず、終了後にまとめて採点します。</p>
+  <ul class="note mnote">
+    <li>時間は開始した時刻から数えます。画面を閉じても時間は進み、130 分を過ぎてから開くと、その時点の解答で採点します。</li>
+    <li>本番の結果は 100〜1,000 のスケールスコアで、720 以上が合格です。本番の 65 問のうち 15 問は採点されず、正答率からスコアへの換算方法も公表されていないため、この模擬試験の正答率を本番のスコアに置き換えることはできません。</li>
+    <li>このドリルでは、どの分野でも 80% 以上を続けて取れることを目安にしています。公式の基準ではなく、このドリル独自の目安です。</li>
+  </ul>
+  <div class="tactions"><button class="btn primary" id="mStart">開始する</button></div></article>`;
+}
+function mockResult(r){
+  const bar=v=>`<div class="mbar"><i class="${v>=80?'hi':v>=65?'mid':'lo'}" style="width:${v}%"></i></div>`;
+  const doms=Object.entries(DOMAINS).map(([d,l])=>{ const [a,n]=r.per[d]||[0,0], v=pct(a,n); return `<tr><td>${esc(l)}</td><td class="num">${a}/${n}</td><td>${bar(v)}</td><td class="num">${v}%</td></tr>`; }).join('');
+  const tasks=Object.entries(r.task).sort((x,y)=>pct(...x[1])-pct(...y[1])||x[0].localeCompare(y[0]))
+    .map(([t,[a,n]])=>`<tr><td>${t} ${esc(TASKS[t])}</td><td class="num">${a}/${n}</td><td>${bar(pct(a,n))}</td><td class="num">${pct(a,n)}%</td></tr>`).join('');
+  return `<section class="panel"><h3>前回の結果 <span class="sub">${esc(new Date(r.at).toLocaleString('ja-JP'))}　所要 ${fmtT(r.used)}</span></h3>
+    <p class="score"><b>${pct(r.right,r.n)}%</b>　${r.right}/${r.n} 問正解</p>
+    <table class="mtab"><tbody>${doms}</tbody></table>
+    <h4>タスク別（正答率の低い順）</h4><table class="mtab"><tbody>${tasks}</tbody></table>
+    <div class="tactions"><button class="btn" id="mMiss"${r.right<r.n?'':' disabled'}>間違えた問題を問題演習で解き直す</button></div>
+    <h4>解答の確認 <label class="note"><input type="checkbox" id="mOnlyWrong" checked> 間違えた問題だけ</label></h4>
+    <div id="mReview"></div></section>`;
+}
+function renderReview(r,onlyWrong){
+  $('#mReview').innerHTML=r.items.map((x,i)=>{ const q=BYID[x.id]; if(!q||(onlyWrong&&x.ok)) return '';
+    return `<details class="rev"><summary><span class="state ${x.ok?'o':'x'}">${x.ok?'正解':x.a.length?'不正解':'未解答'}</span>問題 ${i+1}（タスク ${q.t}）${esc(q.q.length>70?q.q.slice(0,70)+'…':q.q)}</summary>
+      <h3 class="qtext">${esc(q.q)}</h3>${choicesHtml(q,r.order[x.id]||[...q.ok,...q.ng],x.a,true)}<div class="explain">${esc(q.ex)}</div></details>`; }).join('')||'<p class="note">間違えた問題はありません。</p>';
+}
+function mockHistory(){
+  const h=S.mock.hist; if(!h.length) return '';
+  return `<section class="panel"><h3>これまでの結果</h3><table class="mtab"><thead><tr><th>日時</th><th class="num">全体</th>${Object.values(DOMAINS).map(l=>`<th class="num">${esc(l)}</th>`).join('')}</tr></thead>
+    <tbody>${[...h].reverse().map(r=>`<tr><td>${esc(new Date(r.at).toLocaleString('ja-JP'))}</td><td class="num"><b>${pct(r.right,r.n)}%</b></td>${Object.keys(DOMAINS).map(d=>`<td class="num">${pct(...(r.per[d]||[0,0]))}%</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
+}
+function renderMock(){
+  clearInterval(mockTimer); mockTimer=null;
+  const c=S.mock.cur, box=$('#mock');
+  if(!c){
+    box.innerHTML=(S.mock.last?mockResult(S.mock.last):'')+mockIntro()+mockHistory();
+    $('#mStart').onclick=startMock;
+    if(S.mock.last){
+      $('#mMiss').onclick=()=>{ S.quiz.dom='miss'; S.quiz.task=''; S.quiz.order=null; qview=null; setMode('quiz'); };
+      const cb=$('#mOnlyWrong'); cb.onchange=()=>renderReview(S.mock.last,cb.checked); renderReview(S.mock.last,true);
+    }
+    return;
+  }
+  if(Date.now()-c.start>=c.limit){ finishMock(); return; }
+  c.ids=c.ids.filter(id=>BYID[id]); if(c.pos>=c.ids.length) c.pos=0;
+  const id=c.ids[c.pos], q=BYID[id], picks=c.ans[id]||[], multi=q.ok.length>1;
+  const isDone=x=>(c.ans[x]||[]).length===BYID[x].ok.length, answered=c.ids.filter(isDone).length;
+  box.innerHTML=`<div class="mockbar"><span>問題 <b>${c.pos+1}</b> / ${c.ids.length}</span><span>解答済み ${answered}</span><span class="timer" id="mockT">残り ${fmtT(c.limit-(Date.now()-c.start))}</span><button class="btn small" id="mFin">終了して採点</button></div>
+    <article class="ticket quizt"><div class="thead"><span class="tag">問題 ${c.pos+1}</span><label class="mflag"><input type="checkbox" id="mFlag"${c.flag[id]?' checked':''}> 見直す</label></div>
+      <h3 class="qtext">${esc(q.q)}</h3>${multi?`<p class="note">${q.ok.length} つ選びます。</p>`:''}${choicesHtml(q,c.order[id],picks,false)}
+      <div class="tactions"><button class="btn" id="mPrev"${c.pos?'':' disabled'}>前へ</button><button class="btn primary" id="mNext"${c.pos<c.ids.length-1?'':' disabled'}>次へ</button></div></article>
+    <section class="panel"><h3>問題の一覧 <span class="sub">塗りつぶし＝解答済み　黄色の枠＝見直す印</span></h3>
+      <div class="palette">${c.ids.map((x,i)=>`<button data-p="${i}" class="${isDone(x)?'done':''}${c.flag[x]?' flg':''}${i===c.pos?' cur':''}" aria-label="問題 ${i+1}">${i+1}</button>`).join('')}</div></section>`;
+  for(const b of box.querySelectorAll('.choice')) b.onclick=()=>{ c.ans[id]=togglePick(q,picks,c.order[id][+b.dataset.i]); save(); renderMock(); };
+  $('#mFlag').onchange=e=>{ c.flag[id]=e.target.checked; save(); renderMock(); };
+  const go=p=>{ c.pos=p; save(); renderMock(); };
+  $('#mPrev').onclick=()=>go(c.pos-1); $('#mNext').onclick=()=>go(c.pos+1);
+  for(const b of box.querySelectorAll('.palette button')) b.onclick=()=>go(+b.dataset.p);
+  $('#mFin').onclick=()=>{ const left=c.ids.length-answered; if(confirm(left?`未解答が ${left} 問あります。終了して採点しますか？`:'終了して採点しますか？')) finishMock(); };
+  mockTimer=setInterval(()=>{
+    if(S.mode!=='mock'||S.mock.cur!==c){ clearInterval(mockTimer); return; }
+    const rest=c.limit-(Date.now()-c.start), t=$('#mockT'); if(t) t.textContent='残り '+fmtT(rest);
+    if(rest<=0){ clearInterval(mockTimer); finishMock(); }
+  },1000);
+}
 /* ================= 早見表 ================= */
 function renderSheets(){
   if($('#sheets').innerHTML) return;
@@ -851,7 +1034,7 @@ function renderSheets(){
 }
 
 /* ================= 起動 ================= */
-$('#resetAll').onclick=()=>{ if(!confirm('構築演習・ポリシー演習・四択の記録と、作業中の状態をすべて消します。よろしいですか？')) return; try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+$('#resetAll').onclick=()=>{ if(!confirm('構築演習・ポリシー演習・問題演習・模擬試験の記録と、作業中の状態をすべて消します。よろしいですか？')) return; try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
 (function boot(){
   if(!STAGES[S.si]) S.si=0; if(!STAGES[S.si].steps[S.step]) S.step=0;
   if(S.pol.i>=POLICIES.length) S.pol.i=0;

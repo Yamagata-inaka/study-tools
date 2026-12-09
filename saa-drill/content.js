@@ -401,6 +401,39 @@ const STAGES=[
    w:['作れるが、重なる範囲の通信は自動で NAT される','作れるが、ルートテーブルには 10.0.0.0/16 を書けない','作れる。CIDR の重なりはルートの優先度で解決される'],
    ex:'ピアリングする VPC どうしの CIDR は重なってはいけません。将来つなぐ可能性がある VPC は、最初から重ならないように CIDR を設計します。'},
  ]},
+/* 保存した記録は「ステージ番号-課題番号」で持つので、新しいステージは末尾に足す */
+{phase:'セキュリティ',name:'S3 のデータ保護',goal:'誤って公開されていたバケットを閉じ、誤った削除や上書きから戻せるようにする。',
+ setup(w){ const {k}=webDone(w); k.role('app-role',[MP('AmazonS3ReadOnlyAccess')]); k.profile('app-profile','app-role');
+   const pa=Q(w).sub('public-a'); k.ec2(pa,'app1',[Q(w).sg('web-sg')],{pub:true,profile:'app-profile'});
+   const b=k.bucket(BUCKET); for(const x of Object.keys(b.bpa)) b.bpa[x]=false;
+   b.policy=JSON.stringify({Version:'2012-10-17',Statement:[{Sid:'PublicRead',Effect:'Allow',Principal:'*',Action:'s3:GetObject',Resource:`arn:aws:s3:::${BUCKET}/*`}]}); },
+ steps:[
+  {kind:'trouble',title:'バケットが公開されている',
+   body:`監査で、レポートを置くバケット <code>${BUCKET}</code> が誰でも読める状態だと指摘されました。<code>trace internet ${OBJ}</code> で、インターネットから読めることを確かめてください。そのうえで、このバケットのパブリックアクセスのブロックの 4 つの設定をすべて有効にしてください。`,
+   hint:`<code>aws s3api put-public-access-block --bucket ${BUCKET} --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true</code>。「画面で操作」の「パブリックアクセスのブロック」でもできます。`,
+   goal(w){ const b=w.buckets[0]; const off=Object.entries(b.bpa).filter(([,v])=>!v).map(([x])=>x);
+     if(off.length) return `パブリックアクセスのブロックで、無効の設定があります：${off.join(', ')}`;
+     const t=reach(w,'internet',OBJ); if(t.ok) return 'まだインターネットから読めます。';
+     const a=reach(w,'app1',OBJ); return a.ok?true:'app1（社内のアプリ）からも読めなくなっています：'+why(a); },
+   solve(w,run){ run(`aws s3api put-public-access-block --bucket ${BUCKET} --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true`); },
+   explain:'4 つの設定のうち、<b>RestrictPublicBuckets</b> は公開のバケットポリシーがあっても匿名のアクセスに効かないようにし、<b>BlockPublicPolicy</b> は公開のポリシーを新しく設定できないようにします（ACL 側は BlockPublicAcls と IgnorePublicAcls）。IAM ロールで許可された app1 は、これまでどおり読めます。本番ではアカウントのレベルでも有効にし、SCP で変更を禁止します。'},
+  {kind:'task',title:'公開のポリシーを消す',
+   body:`ブロックで公開は止まりましたが、公開を許可するバケットポリシーが残っています。設定を見た人が誤解しないよう、このポリシーを削除してください。そのあと、同じポリシーを設定し直そうとするとどうなるかも試してください。`,
+   hint:`<code>aws s3api delete-bucket-policy --bucket ${BUCKET}</code>。ポリシーの中身は <code>aws s3api get-bucket-policy --bucket ${BUCKET}</code> で見られます。`,
+   goal(w){ const b=w.buckets[0]; if(b.policy&&SAA.isPublicPolicy(JSON.parse(b.policy))) return '公開を許可するバケットポリシーが残っています。';
+     const a=reach(w,'app1',OBJ); return a.ok?true:'app1 から読めなくなっています：'+why(a); },
+   solve(w,run){ run(`aws s3api delete-bucket-policy --bucket ${BUCKET}`); },
+   explain:'BlockPublicPolicy が有効なので、<code>"Principal":"*"</code> を無条件で許可するポリシーを設定しようとすると AccessDenied になります。誤って公開する操作そのものを防げるのが、ブロックの設定の役割です。app1 はバケットポリシーではなく、ロールの IAM ポリシー（同じアカウントなのでどちらか一方の許可で足りる）で読んでいます。'},
+  {kind:'task',title:'バージョニングを有効にする',
+   body:`誤ってレポートを削除・上書きしても前の版に戻せるよう、<code>${BUCKET}</code> のバージョニングを有効にしてください。`,
+   hint:`<code>aws s3api put-bucket-versioning --bucket ${BUCKET} --versioning-configuration Status=Enabled</code>`,
+   goal(w){ return w.buckets[0].versioning==='Enabled'?true:'バージョニングが有効になっていません。'; },
+   solve(w,run){ run(`aws s3api put-bucket-versioning --bucket ${BUCKET} --versioning-configuration Status=Enabled`); },
+   explain:'バージョニングを有効にすると、上書きや削除の前の版が残ります（削除は「削除マーカー」が付くだけ）。一度有効にしたバケットは、無効には戻せず「停止」しかできません。古い版も課金されるので、ライフサイクルルールで最新でない版を一定の日数で消します。クロスリージョンレプリケーションとオブジェクトロックにも、バージョニングが必要です。'},
+  {kind:'quiz',q:'このバケットのレポートを、規制により 5 年間、ルートユーザーを含めて誰も削除できないようにしたい。どうするか？',a:'S3 オブジェクトロックをコンプライアンスモードにして、保持期間を 5 年にする',
+   w:['S3 オブジェクトロックをガバナンスモードにして、保持期間を 5 年にする','バケットポリシーで、全員の s3:DeleteObject を拒否する','バージョニングと MFA 削除を有効にする'],
+   ex:'コンプライアンスモードでは、保持期間中は誰も削除や期間の短縮ができません。ガバナンスモードは、特別な権限（s3:BypassGovernanceRetention）があれば解除できます。バケットポリシーの拒否は、権限のある人がポリシーを書き換えれば外せます。'},
+ ]},
 ];
 
 /* =====================================================================
@@ -529,7 +562,7 @@ const POLICIES=[
 /* =====================================================================
    四択（d: sec=セキュア / res=弾力性 / perf=高性能 / cost=コスト最適化）
    ===================================================================== */
-const DOMAINS={sec:'セキュア',res:'弾力性',perf:'高性能',cost:'コスト'};
+const DOMAINS={sec:'1 セキュア',res:'2 弾力性',perf:'3 高性能',cost:'4 コスト'};
 const QUIZ=[
 {d:'sec',q:'S3 に保存するデータを暗号化したい。鍵の使用を CloudTrail で監査でき、鍵のポリシーで使える人を絞れる方式は？',a:'SSE-KMS（カスタマーマネージドキー）',w:['SSE-S3','オブジェクトを Base64 にエンコードして保存する','バケットのバージョニングを有効にする'],
  ex:'SSE-KMS では鍵の使用が KMS の API 呼び出しとして CloudTrail に記録され、キーポリシーで使える人を制御できます。SSE-S3 は S3 が鍵を管理し、利用者は鍵を直接制御しません。2023 年以降、新しいオブジェクトは既定で SSE-S3 で暗号化されます。'},
@@ -590,7 +623,7 @@ const QUIZ=[
 {d:'perf',q:'TCP で非常に多くの接続を低い遅延で受けたい。クライアントには固定の IP アドレスを渡したい。',a:'Network Load Balancer',w:['Application Load Balancer','Classic Load Balancer','Gateway Load Balancer'],
  ex:'NLB はレイヤー 4（TCP/UDP/TLS）で動き、AZ ごとに固定の IP（Elastic IP も可）を持てます。ALB はレイヤー 7（HTTP/HTTPS）で、パスやホスト名で振り分けます。GWLB はファイアウォールなどの仮想アプライアンス用です。'},
 {d:'perf',q:'画像がアップロードされるたびに、サムネイルを作りたい。処理は数秒で終わり、アップロードの量は時間帯で大きく変わる。',a:'S3 のイベント通知で AWS Lambda を呼び出す',w:['EC2 を 1 台常に動かし、1 分ごとにバケットを確認する','EC2 の Auto Scaling グループを最大 100 台で常時動かす','AWS Batch で 1 日 1 回まとめて処理する'],
- ex:'Lambda は呼ばれた分だけ実行され、量に合わせて自動で増えます。1 回の実行は最大 15 分までです。'},
+ ex:'Lambda は呼ばれた分だけ実行され、量に合わせて自動で増えます。1 回の実行時間には上限があります（2026 年 12 月時点のドキュメントでは 30 分。以前は 15 分）。'},
 {d:'perf',q:'アクセス数の予測がつかない新しいサービスで、DynamoDB のキャパシティの設計を避けたい。',a:'オンデマンドキャパシティモード',w:['プロビジョンドモードで、最大の値を固定で設定する','グローバルテーブルにする','DAX を使う'],
  ex:'オンデマンドモードはリクエストの量に応じて自動で処理し、リクエスト単位で課金されます。量が安定して予測できるなら、プロビジョンドモードと Auto Scaling の方が安くなることがあります。'},
 {d:'cost',q:'1 年以上、24 時間動かし続けることが決まっている EC2 の費用を下げたい。インスタンスの種類は途中で変えるかもしれない。',a:'Compute Savings Plans',w:['スポットインスタンス','オンデマンドインスタンスのまま','EC2 Instance Savings Plans（特定のファミリーに固定）'],
@@ -613,6 +646,21 @@ const QUIZ=[
  ex:'キャッシュに当たればオリジンの S3 へのリクエストと転送が減ります。S3 から CloudFront への転送には料金がかからず、CloudFront からの配信の料金は S3 から直接より安い場合が多いです。'},
 ];
 
+/* 試験ガイドのタスク（タスク番号 → 短い名前）。問題の t はこの番号。 */
+const TASKS={
+'1.1':'AWS リソースへの安全なアクセス','1.2':'セキュアなワークロードとアプリ','1.3':'データセキュリティの管理',
+'2.1':'スケーラブルで疎結合な設計','2.2':'高可用性と耐障害性',
+'3.1':'ストレージの性能','3.2':'コンピューティングの性能と伸縮性','3.3':'データベースの性能','3.4':'ネットワークの性能','3.5':'データの取り込みと変換',
+'4.1':'ストレージのコスト','4.2':'コンピューティングのコスト','4.3':'データベースのコスト','4.4':'ネットワークのコスト'};
+const DOM_OF={'1':'sec','2':'res','3':'perf','4':'cost'};
+/* 上の QUIZ（四択 40 問）に付けるタスク番号。並びは QUIZ と同じ。 */
+const QUIZ_TASKS=['1.3','1.2','1.2','1.2','1.1','1.2','1.2','1.3','1.3','1.3','1.1',
+  '2.2','2.2','2.1','2.1','2.1','2.2','2.2','2.2','2.2','2.2',
+  '3.4','3.3','3.3','3.1','3.1','3.1','3.1','3.4','3.2','3.3',
+  '4.2','4.2','4.1','4.1','4.1','4.2','4.1','4.1','4.4'];
+/* 問題集。bank-*.js がここへ追加する。ok が 2 つ以上なら複数選択の問題。 */
+const BANK=QUIZ.map((q,i)=>({id:'q'+String(i+1).padStart(2,'0'),t:QUIZ_TASKS[i],q:q.q,ok:[q.a],ng:q.w,ex:q.ex}));
+
 /* =====================================================================
    早見表
    ===================================================================== */
@@ -624,7 +672,7 @@ const SHEETS=[
  ['送信元の指定','CIDR、SG、プレフィックスリスト','CIDR だけ'],['既定','新しい SG：受信はすべて拒否、送信はすべて許可','既定の NACL：すべて許可。新しく作った NACL：すべて拒否']]},
 {h:'VPC の出入口と接続',cols:['もの','役割','覚えどころ'],rows:[
  ['インターネットゲートウェイ','VPC とインターネットの出入口','1 VPC に 1 つ。AWS が冗長化。パブリック IP が必要'],
- ['NAT ゲートウェイ','プライベートからの外向き通信を中継','パブリックサブネットに置く。AZ ごとに置く。SG は付かない。時間とデータ量で課金'],
+ ['NAT ゲートウェイ','プライベートからの外向き通信を中継','AZ 単位のものはパブリックサブネットに置き、AZ ごとに用意する。SG は付かない。時間とデータ量で課金（2025 年から、AZ に自動で広がるリージョン単位の方式もある）'],
  ['ゲートウェイエンドポイント','S3・DynamoDB へ VPC の中から','ルートテーブルで結ぶ。無料。同じリージョンのみ'],
  ['インターフェイスエンドポイント','多くの AWS サービスや自社サービスへ（PrivateLink）','サブネットに ENI を置く。SG で守る。有料。プライベート DNS には VPC の DNS 設定 2 つが必要'],
  ['VPC ピアリング','2 つの VPC を 1 対 1 でつなぐ','CIDR の重複不可。推移的に使えない。両側にルート'],
@@ -678,4 +726,32 @@ const SHEETS=[
  ['WAF','HTTP の中身でブロック（SQL インジェクション、レート制限など）'],['Shield','DDoS 対策（Standard は無料で自動、Advanced は有料で手厚い）'],
  ['Config','設定の記録と、ルールへの準拠の評価'],['CloudTrail','API 呼び出しの記録（誰がいつ何をしたか）'],['Security Hub','各サービスの検出結果を集約して評価'],
  ['KMS','暗号鍵の管理。鍵の使用を CloudTrail で監査'],['Secrets Manager','認証情報の保管と自動ローテーション']]},
+{h:'データベースの選び方',cols:['サービス','種類','向いている用途'],rows:[
+ ['RDS / Aurora','リレーショナル','業務システム（OLTP）。Aurora は MySQL・PostgreSQL 互換で、レプリカ 15 台まで、Serverless v2 あり'],
+ ['DynamoDB','キーバリュー・ドキュメント','規模を問わず 1 桁ミリ秒。セッション、ゲーム、IoT。オンデマンドとプロビジョンド'],
+ ['ElastiCache','インメモリ','キャッシュ、セッション、ランキング（Redis OSS・Valkey のソート済みセット）'],
+ ['Redshift','列指向のデータウェアハウス','大量データの集計・BI。Serverless と Spectrum（S3 を直接）'],
+ ['Neptune','グラフ','関係をたどる検索（SNS、不正検知、推薦）'],['DocumentDB','ドキュメント','MongoDB 互換'],
+ ['Keyspaces','ワイドカラム','Apache Cassandra 互換'],['Timestream','時系列','センサー、メトリクス']]},
+{h:'データの取り込みと分析',cols:['サービス','何をするか'],rows:[
+ ['Kinesis Data Streams','リアルタイムのストリーム。複数のコンシューマー、読み直し、シャード内の順序'],
+ ['Amazon Data Firehose','ストリームを S3・Redshift などへ配送。バッファリング、Parquet への変換'],
+ ['Amazon MSK','マネージドな Apache Kafka'],['Managed Service for Apache Flink','ストリームを SQL・Java などで継続的に処理'],
+ ['AWS Glue','クローラーでカタログ化、ETL ジョブで変換（CSV → Parquet など）'],['Athena','S3 のデータに SQL。スキャン量で課金'],
+ ['Lake Formation','データレイクの権限をテーブル・列・行で管理'],['EMR','Spark・Hadoop のクラスター'],
+ ['AWS Quick Sight','BI のダッシュボード（旧 Amazon QuickSight）'],
+ ['DataSync','オンプレミスと S3・EFS・FSx の間をオンラインで転送'],['Transfer Family','SFTP・FTPS・FTP・AS2 で S3・EFS へ'],
+ ['Storage Gateway','オンプレミスから S3 などを使う（ファイル・ボリューム・テープ）']]},
+{h:'コスト管理のツール',cols:['ツール','何をするか'],rows:[
+ ['Cost Explorer','費用の可視化と分析、予測、RI・Savings Plans の推奨'],['Budgets','予算を超えそう（予測）・超えたときに通知やアクション'],
+ ['Cost and Usage Report（Data Exports）','最も詳しい課金データを S3 へ。Athena などで分析'],['コスト配分タグ','タグごとに費用を分ける（請求の画面で有効化が必要）'],
+ ['Compute Optimizer','利用状況からサイズの推奨（EC2、EBS、Lambda など）'],['Trusted Advisor','コスト・セキュリティなどのベストプラクティスの確認'],
+ ['Organizations の一括請求','使用量を合算、RI と Savings Plans の割引を共有']]},
+{h:'最近変わった点（2026 年 12 月に公式ドキュメントで確認）',cols:['項目','現在','古い教材の記述'],rows:[
+ ['Lambda の最大の実行時間','1,800 秒（30 分）','15 分'],
+ ['S3 のプレフィックスあたりの GET/HEAD','1 秒あたり 11,000 件以上（PUT などは 3,500 件以上）','5,500 件'],
+ ['AWS Snowball Edge','新規の利用者には提供されず、商用リージョンのサポートは 2026 年 12 月 31 日で終了','大量のデータの移行は Snowball'],
+ ['Amazon QuickSight','AWS Quick の一機能「AWS Quick Sight」','Amazon QuickSight'],
+ ['NAT ゲートウェイ','AZ 単位に加え、リージョン単位の方式がある','AZ 単位だけ'],
+ ['Kinesis Data Firehose','Amazon Data Firehose','Kinesis Data Firehose']]},
 ];
