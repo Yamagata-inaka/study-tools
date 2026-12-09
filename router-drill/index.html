@@ -43,8 +43,9 @@ h1 .port{ font-family:var(--f-mono); font-weight:500; font-size:15px; color:var(
 .switch input:focus-visible + .sw{ outline:2px solid var(--cable); outline-offset:2px; }
 
 /* tabs */
-.tabs{ display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto; }
-.tabs button{ background:none; border:0; padding:10px 14px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+/* 下線は box-shadow で描く。ボタンを -1px はみ出させると overflow-x:auto の中で縦のスクロールが出るため */
+.tabs{ display:flex; gap:4px; box-shadow:inset 0 -1px 0 var(--line); margin-bottom:20px; overflow-x:auto; overflow-y:hidden; }
+.tabs button{ background:none; border:0; padding:10px 14px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; }
 .tabs button[aria-selected="true"]{ color:var(--ink); border-bottom-color:var(--cable); }
 
 /* exam layout */
@@ -180,6 +181,64 @@ h2{ font-size:16px; margin:0; }
 .script{ background:var(--term-bg); color:var(--term-fg); border-radius:8px; padding:14px 16px; font-family:var(--f-mono); font-size:13px; line-height:1.55; margin:0; overflow-x:auto; white-space:pre; }
 .script .p{ color:var(--term-prompt); } .script .c{ color:var(--term-dim); }
 
+/* CCNA 実習 */
+.tabsep{ flex:none; width:1px; background:var(--line); margin:8px 6px; }
+.subh{ font-size:12.5px; color:var(--muted); font-weight:500; margin:14px 0 2px; }
+.lab-lead{ font-size:13px; margin:4px 0 8px; }
+.items .on{ display:block; font-size:11px; color:var(--cable); font-family:var(--f-mono); }
+.labnotes{ margin-top:14px; padding-top:10px; border-top:1px dashed var(--line); font-size:12.5px; }
+.labnotes summary{ cursor:pointer; color:var(--muted); }
+.labnotes ul{ margin:8px 0 0; padding-left:1.2em; display:flex; flex-direction:column; gap:6px; }
+.labnotes code,.lab-lead code{ font-size:12px; background:var(--cable-soft); padding:0 4px; border-radius:3px; }
+.topo{ width:100%; height:auto; aspect-ratio:640/250; background:var(--paper); border:1px solid var(--line); border-radius:8px; display:block; }
+.topo .lk{ stroke:var(--ng); stroke-width:2; stroke-dasharray:5 4; }
+.topo .lk.up{ stroke:var(--ok); stroke-dasharray:none; }
+.topo .pl{ font-family:var(--f-mono); font-size:10px; fill:var(--muted); text-anchor:middle; paint-order:stroke; stroke:var(--paper); stroke-width:3px; }
+.topo .nl{ font-family:var(--f-mono); font-size:12px; font-weight:600; fill:var(--ink); text-anchor:middle; }
+.topo .node{ cursor:pointer; outline:none; }
+.topo .node.hubn{ cursor:default; }
+.topo .rt{ fill:var(--cable); }
+.topo .swc{ fill:#2f7d6b; }
+.topo .pc{ fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.topo .hub{ fill:var(--paper); stroke:var(--muted); stroke-width:1.2; stroke-dasharray:3 2; }
+.topo .ic{ fill:none; stroke:#fff; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.topo .pc + .ic{ stroke:var(--muted); }
+.topo .node.sel .rt,.topo .node.sel .swc,.topo .node.sel .pc{ stroke:var(--warn); stroke-width:3; }
+.topo .node:focus-visible .nl{ text-decoration:underline; }
+.addrbox summary{ cursor:pointer; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+.addrbox .stable td,.addrbox .stable th{ padding:4px 10px; font-size:12.5px; }
+.devtabs{ display:flex; flex-wrap:wrap; gap:4px; }
+.devtabs button{ border:1px solid var(--line); background:var(--paper); border-radius:6px; padding:4px 10px; font-family:var(--f-mono); font-size:12.5px; display:inline-flex; align-items:center; gap:6px; position:relative; }
+.devtabs button[aria-selected="true"]{ border-color:var(--cable); background:var(--cable-soft); font-weight:600; }
+.devtabs button.unread::after{ content:""; position:absolute; top:-3px; right:-3px; width:8px; height:8px; border-radius:50%; background:var(--warn); }
+.devtabs .dk{ width:9px; height:9px; border-radius:50%; background:var(--cable); }
+.devtabs .dk.switch{ border-radius:2px; background:#2f7d6b; }
+.devtabs .dk.pc{ border-radius:2px; background:transparent; border:1.5px solid var(--muted); }
+
+/* CCNA 問題 */
+.choices.one{ grid-template-columns:minmax(0,1fr); }
+.fq.cq{ font-size:15.5px; }
+.fq .multi{ font-size:13px; color:var(--warn); margin-left:6px; font-weight:700; }
+.choice.picked{ border-color:var(--cable); background:var(--cable-soft); }
+.choice.multi .k{ border-radius:3px; }
+.exhibit{ margin:0; background:var(--term-bg); color:var(--term-fg); border-radius:6px; padding:10px 12px; font-family:var(--f-mono); font-size:12.5px; line-height:1.45; white-space:pre; overflow-x:auto; }
+.chip{ display:inline-flex; align-items:center; gap:4px; font-size:12.5px; background:var(--cable-soft); border-radius:12px; padding:2px 4px 2px 10px; }
+.chip .x{ border:0; background:none; padding:0 6px; font-size:14px; color:var(--muted); }
+.examres{ display:flex; flex-direction:column; gap:12px; }
+.review{ background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; }
+.review p{ margin:0; font-size:13.5px; }
+.review .mine{ color:var(--ng); } .review .right{ color:var(--ok); font-weight:500; } .review .why{ font-size:12.5px; color:var(--muted); }
+.review code{ font-family:var(--f-mono); background:var(--cable-soft); padding:0 4px; border-radius:3px; }
+select:disabled{ opacity:.6; }
+
+/* 出題範囲 */
+.stable.scope td.txt{ white-space:normal; min-width:18em; }
+.stable.scope td.labs{ white-space:normal; }
+.stable.scope tr[data-o],.stable.scope tr[data-lab]{ cursor:pointer; }
+.stable.scope tr[data-o]:hover td,.stable.scope tr[data-lab]:hover td{ background:var(--cable-soft); }
+.stable.scope tr.dom th{ background:var(--bg); color:var(--ink); font-weight:700; font-size:13px; }
+.stable small{ color:var(--muted); }
+
 @media (max-width:880px){
   .exam,.flash{ grid-template-columns:minmax(0,1fr); }
   .sheet{ position:static; max-height:none; }
@@ -193,7 +252,7 @@ h2{ font-size:16px; margin:0; }
 <div class="wrap">
   <header class="top">
     <div>
-      <p class="eyebrow">Cisco IOS ルータ初期設定の練習</p>
+      <p class="eyebrow">Cisco IOS ルータ初期設定の練習 ＋ CCNA 200-301 対策</p>
       <h1>ルータ基本設定ドリル<span class="port">ISR4221 · gi 0/0/0</span></h1>
     </div>
     <label class="switch" title="hostname を host、conf t を configure terminal と、すべて省略せずに打つ練習"><input type="checkbox" id="strict"><span class="sw"></span><span>省略形を禁止（Tab 補完も無効）</span></label>
@@ -204,6 +263,10 @@ h2{ font-size:16px; margin:0; }
     <button role="tab" data-tab="flash" aria-selected="false">一問一答</button>
     <button role="tab" data-tab="quiz" aria-selected="false">四択</button>
     <button role="tab" data-tab="ref" aria-selected="false">早見表</button>
+    <span class="tabsep" aria-hidden="true"></span>
+    <button role="tab" data-tab="lab" aria-selected="false">CCNA 実習</button>
+    <button role="tab" data-tab="ccna" aria-selected="false">CCNA 問題</button>
+    <button role="tab" data-tab="scope" aria-selected="false">出題範囲</button>
   </nav>
 
   <!-- 通し練習 -->
@@ -353,6 +416,90 @@ h2{ font-size:16px; margin:0; }
       <section>
         <div class="fstats-head"><h2>手順の例（練習問題１）</h2><button class="btn" id="scriptToggle">表示する</button></div>
         <pre class="script" id="script" hidden></pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- CCNA 実習 -->
+  <section id="tab-lab" class="panel" hidden>
+    <div class="exam">
+      <aside class="sheet">
+        <div class="sheet-head"><b id="labTitle"></b><span id="labLevel"></span></div>
+        <div class="ctrls">
+          <select id="labSel" aria-label="課題"></select>
+          <button class="btn" id="labReset">最初から</button>
+        </div>
+        <p class="pre-note"><span id="labObj"></span></p>
+        <p class="lab-lead" id="labLead"></p>
+        <div class="ctrls">
+          <label class="livebox"><input type="checkbox" id="labLive">途中の判定を表示</label>
+          <button class="btn" id="labAns">解答例を表示</button>
+          <button class="btn primary" id="labGrade" style="margin-left:auto">採点する</button>
+        </div>
+        <div class="result" id="labResult" hidden></div>
+        <h3 class="subh">作業</h3>
+        <ul class="items" id="labTasks"></ul>
+        <h3 class="subh">確認（ping などで実際に確かめる）</h3>
+        <ul class="items" id="labVerify"></ul>
+        <details class="labnotes"><summary>ポイント（解説）</summary><ul id="labNotes"></ul></details>
+      </aside>
+      <div class="console">
+        <svg id="topo" class="topo" role="group" aria-label="構成図。機器を押すとその機器のコンソールに切り替わる"></svg>
+        <details class="addrbox" open><summary>アドレス表</summary><div class="tablebox"><table class="stable" id="labTable"></table></div></details>
+        <div class="devtabs" id="devTabs" role="tablist" aria-label="操作する機器"></div>
+        <div id="labTerms"></div>
+        <div class="keybar" id="labKeys">
+          <button data-k="tab">Tab</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="z">Ctrl+Z</button><button data-k="c">Ctrl+C</button>
+        </div>
+        <p class="keyhelp">構成図の機器かタブを押すと、その機器のコンソールに切り替わります。<kbd>Tab</kbd> 補完　<kbd>↑</kbd><kbd>↓</kbd> 履歴　<kbd>Ctrl+Z</kbd> 設定モード終了。設定モードからの show は <code>do</code> を付けます。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CCNA 問題 -->
+  <section id="tab-ccna" class="panel" hidden>
+    <div class="quiz">
+      <div class="ctrls">
+        <select id="cqMode" aria-label="出題の形式"><option value="practice">練習（1 問ごとに解説）</option><option value="exam">模擬試験（最後にまとめて採点）</option></select>
+        <select id="cqDom" aria-label="分野"></select>
+        <select id="cqCount" aria-label="問題数" hidden><option value="20">20 問・24 分</option><option value="50" selected>50 問・60 分</option><option value="100">100 問・120 分</option></select>
+        <button class="btn primary" id="cqStart" hidden>開始</button>
+        <button class="btn" id="cqStop" hidden>終了して採点</button>
+        <span class="chip" id="cqObjChip" hidden></span>
+        <span class="timer" id="cqTimer"></span>
+      </div>
+      <p class="keyhelp" id="cqExamIntro" hidden>分野の配点（20 / 20 / 25 / 10 / 15 / 10%）に合わせて出題します。1 問あたり 72 秒（実試験の約 100 問・120 分に合わせた目安）。回答中は正誤を表示しません。</p>
+      <div class="fcard" id="cqCard">
+        <div class="fmeta"><span class="qcat" id="cqObj"></span><span class="fscore" id="cqScore"></span></div>
+        <p class="fq cq" id="cqQ"></p>
+        <pre class="exhibit" id="cqEx" hidden></pre>
+        <div class="choices one" id="cqChoices"></div>
+        <div class="fres" id="cqRes" hidden></div>
+        <div class="factions"><button class="btn primary" id="cqSubmit" hidden>回答する</button><button class="btn primary" id="cqNext" hidden>次の問題</button><span class="keyhelp" id="cqHelp"></span></div>
+      </div>
+      <div id="cqExamRes" class="examres" hidden></div>
+      <div class="fstats" style="margin-top:0">
+        <div class="fstats-head"><h2>分野別の記録</h2><button class="btn" id="cqReset">回答の記録を消す</button></div>
+        <p class="keyhelp" style="margin-bottom:8px">練習では、間違えた問題とまだ解いていない問題ほど出やすくなります。数値やアドレスの問題は毎回作り直します。</p>
+        <div class="tablebox"><table class="stable" id="cqTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 出題範囲 -->
+  <section id="tab-scope" class="panel" hidden>
+    <div class="ref">
+      <section>
+        <h2>CCNA 200-301 v1.1 の出題範囲と進み具合</h2>
+        <p class="lead">項目の文は Cisco が公開している出題範囲（Exam Topics）を日本語で要約したもので、公式の訳ではありません。受験前に Cisco の公式ページで最新の版と内容を確認してください。項目の行を押すと、その項目だけを練習できます。</p>
+      </section>
+      <section>
+        <h2>実習の進み具合</h2>
+        <div class="tablebox"><table class="stable scope" id="scLabs"></table></div>
+      </section>
+      <section>
+        <h2>分野と項目</h2>
+        <div class="tablebox"><table class="stable scope" id="scTable"></table></div>
       </section>
     </div>
   </section>
@@ -934,7 +1081,7 @@ class Term{
 }
 
 /* キーバー（スマホ用） */
-document.querySelectorAll('.keybar').forEach(bar=>{
+document.querySelectorAll('.keybar[data-for]').forEach(bar=>{
   bar.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
     const t=bar.dataset.for==='1'?term1:term2, s=t.sim, k=b.dataset.k;
     if(k==='tab') t.tab(); else if(k==='up') t.histMove(-1); else if(k==='down') t.histMove(1);
@@ -947,12 +1094,13 @@ const strictBox=$('#strict'); strictBox.checked=settings.strict;
 strictBox.addEventListener('change',()=>{ settings.strict=strictBox.checked; store.set('rtdrill.strict',settings.strict); });
 
 /* タブ */
-const TABS=['exam','flash','quiz','ref'];
+const TABS=['exam','flash','quiz','ref','lab','ccna','scope'];
 let curTab='exam';
 function showTab(name){ if(!TABS.includes(name)) name='exam'; curTab=name;
   TABS.forEach(t=>{ $('#tab-'+t).hidden=t!==name; document.querySelector(`[data-tab="${t}"]`).setAttribute('aria-selected',String(t===name)); });
   if(name==='flash'&&!flash.task) flash.next();
-  if(name==='quiz'&&!quiz.cur) quiz.next(); }
+  if(name==='quiz'&&!quiz.cur) quiz.next();
+  if(window.CCNA_UI) window.CCNA_UI.show(name); }
 document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const n=b.dataset.tab;
   if(location.hash!=='#'+n) location.hash=n; else showTab(n); });
 window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
@@ -1253,5 +1401,10 @@ renderStats();
 startExam();
 showTab(location.hash.slice(1));
 </script>
+<!-- CCNA 対策（実習のシミュレータ・課題・問題集・画面） -->
+<script src="ccna-engine.js"></script>
+<script src="ccna-labs.js"></script>
+<script src="ccna-quiz.js"></script>
+<script src="ccna-ui.js"></script>
 
 </body></html>
