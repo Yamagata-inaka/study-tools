@@ -43,8 +43,9 @@ h1 .port{ font-family:var(--f-mono); font-weight:500; font-size:15px; color:var(
 .switch input:focus-visible + .sw{ outline:2px solid var(--cable); outline-offset:2px; }
 
 /* tabs */
-.tabs{ display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto; }
-.tabs button{ background:none; border:0; padding:10px 14px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+/* 下線は box-shadow で描く。ボタンを -1px はみ出させると overflow-x:auto の中で縦のスクロールが出るため */
+.tabs{ display:flex; gap:4px; box-shadow:inset 0 -1px 0 var(--line); margin-bottom:20px; overflow-x:auto; overflow-y:hidden; }
+.tabs button{ background:none; border:0; padding:10px 14px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; }
 .tabs button[aria-selected="true"]{ color:var(--ink); border-bottom-color:var(--cable); }
 
 /* exam layout */
