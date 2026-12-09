@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="LinuC レベル1・LPIC-1 の範囲の Linux 基本操作を、ブラウザ上の疑似 bash で練習するドリルです。">
+<meta name="description" content="LinuC レベル1 Version 11.0 の出題範囲を、ブラウザ上の疑似 bash の実技と四択で練習するドリルです。">
 <style>:root{color-scheme:light}body{margin:0;padding:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Linux 基本操作ドリル</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -157,6 +157,7 @@ h2{ font-size:16px; margin:0; }
 .choice.wrong{ border-color:var(--ng); background:var(--ng-soft); }
 .choice.wrong .k{ border-color:var(--ng); color:var(--ng); }
 .choice.dim{ opacity:.6; }
+.cov-no{ color:var(--muted); }
 .fq code{ font-family:var(--f-mono); font-size:15px; background:var(--acc-soft); padding:1px 6px; border-radius:3px; overflow-wrap:anywhere; }
 .fq pre{ margin:8px 0 0; font-family:var(--f-mono); font-size:13px; line-height:1.5; background:var(--term-bg); color:var(--term-fg); border-radius:6px; padding:10px 12px; overflow-x:auto; white-space:pre; }
 @media (max-width:560px){ .choices{ grid-template-columns:minmax(0,1fr); } }
@@ -198,7 +199,7 @@ h2{ font-size:16px; margin:0; }
 <div class="wrap">
   <header class="top">
     <div>
-      <p class="eyebrow">bash でコマンドを打つ練習（LinuC レベル1 / LPIC-1 の 101・102 の範囲）</p>
+      <p class="eyebrow">bash でコマンドを打つ練習と四択（LinuC レベル1 Version 11.0 の 101・102 の範囲）</p>
       <h1>Linux 基本操作ドリル<span class="port">bash · RHEL 系</span></h1>
     </div>
     <label class="switch" title="ファイル名やコマンド名を最後まで打つ練習"><input type="checkbox" id="noTab"><span class="sw"></span><span>Tab 補完を無効にする</span></label>
@@ -287,7 +288,7 @@ h2{ font-size:16px; margin:0; }
     <div class="quiz">
       <div class="fcard">
         <div class="fmeta"><span class="qcat" id="qcat"></span>
-          <label class="qfilter">範囲<select id="qrange" aria-label="出題範囲"><option value="all">すべて</option><option value="101">101 の範囲</option><option value="102">102 の範囲</option></select></label>
+          <label class="qfilter">範囲<select id="qrange" aria-label="出題範囲"></select></label>
           <span class="fscore" id="qscore">今回 0 / 0</span></div>
         <p class="fq" id="qq"></p>
         <div class="choices" id="qchoices"></div>
@@ -295,8 +296,8 @@ h2{ font-size:16px; margin:0; }
         <div class="factions"><button class="btn primary" id="qnext">次の問題</button><span class="keyhelp">キーボードなら <kbd>1</kbd>〜<kbd>4</kbd> で回答、<kbd>Enter</kbd> で次へ</span></div>
       </div>
       <div class="fstats" style="margin-top:0">
-        <div class="fstats-head"><h2>分野別の記録</h2><button class="btn" id="qresetStats">記録を消す</button></div>
-        <p class="keyhelp" style="margin-bottom:8px">間違えた問題ほど出題されやすくなります。</p>
+        <div class="fstats-head"><h2>小項目別の記録</h2><button class="btn" id="qresetStats">記録を消す</button></div>
+        <p class="keyhelp" style="margin-bottom:8px">LinuC レベル1 Version 11.0 の出題範囲の小項目ごとの記録です。重要度は公式の出題範囲の値（5 が最も高い）で、重要度が高いほど問題数を多くしています。間違えた問題ほど出題されやすくなります。</p>
         <div class="tablebox"><table class="stable" id="qtable"></table></div>
       </div>
     </div>
@@ -359,12 +360,19 @@ h2{ font-size:16px; margin:0; }
         <pre class="script" id="script" hidden></pre>
       </section>
 
-      <p class="keyhelp">このドリルは RHEL 系の Linux を想定した模擬環境です。ブラウザの中だけで動き、実際のサーバーには接続しません。メッセージは英語（LANG=C.UTF-8）で表示します。vi、cron、パッケージ管理など、画面だけで扱いにくい内容は四択で出題します。</p>
+      <section>
+        <h2>出題範囲との対応表（LinuC レベル1 Version 11.0）</h2>
+        <p class="keyhelp">小項目ごとに、四択の問題数と、端末で手を動かして練習できる内容をまとめています。重要度は試験の配点の目安（大きいほど出題が多い）です。「端末では扱わない」とある項目は四択だけで確認してください。</p>
+        <div class="tablebox"><table class="stable" id="covtable"></table></div>
+      </section>
+
+      <p class="keyhelp">このドリルは RHEL 系（RHEL 9 相当）の Linux を想定した模擬環境です。ブラウザの中だけで動き、実際のサーバーやネットワークには接続しません。メッセージは英語（LANG=C.UTF-8）で表示します。ssh で入れるのはこのサーバー自身（localhost）だけです。vi のようなエディタ、Debian 系のパッケージ管理、GUI、仮想化とクラウドなど、この画面で再現できない内容は四択で出題します。</p>
     </div>
   </section>
 </div>
 
 <script src="engine.js"></script>
+<script src="quiz.js"></script>
 <script>
 "use strict";
 /* ================= 問題と採点 ================= */
@@ -574,6 +582,43 @@ const FLASH=[
   {id:'which',label:'コマンドの場所',q:()=>'<code>useradd</code> コマンドの実体（ファイル）がどこにあるかを表示する',out:()=>'which useradd',ans:()=>['which useradd']},
   {id:'find-del',label:'まとめて削除',q:()=>'カレントディレクトリ以下にある <code>.tmp</code> ファイルを、find を使ってすべて削除する',pre:()=>['touch a.tmp data/b.tmp logs/old/c.tmp'],goal:s=>!fp(s,'a.tmp')&&!fp(s,'data/b.tmp')&&!fp(s,'logs/old/c.tmp')&&!!fp(s,'data/stock.csv'),
     trap:s=>!fp(s,'data/stock.csv')?'.tmp 以外のファイルまで消えました':null,ans:()=>["find . -name '*.tmp' -delete"],alt:"find . -name '*.tmp' | xargs rm や -exec rm {} \\; でもよい"},
+  /* ---- ここから LinuC Version 11.0 の範囲に合わせて足した実技 ---- */
+  {id:'sh-for',label:'for で繰り返す',q:()=>'for 文を使い、<code>data</code> ディレクトリの <code>.csv</code> ファイルを 1 つずつ「<code>file: ファイル名</code>」の形で表示する',out:()=>'for f in data/*.csv; do echo "file: $f"; done',ans:()=>['for f in data/*.csv; do echo "file: $f"; done'],alt:'表示は file: data/sales_2024.csv のようにパスごと出ます'},
+  {id:'sh-if',label:'if と test',q:()=>'if 文と <code>[ ]</code>（test）を使い、<code>/etc/hosts</code> が普通のファイルとして存在すれば <code>exists</code> と表示する',out:()=>'if [ -f /etc/hosts ]; then echo exists; fi',ans:()=>['if [ -f /etc/hosts ]; then echo exists; fi'],alt:'-f は普通のファイル、-d はディレクトリ、-e は種類を問わず存在。[ の後ろと ] の前には空白が必要'},
+  {id:'cron',label:'cron に登録',q:()=>'毎日 3 時 30 分に <code>/home/student/backup.sh</code> を実行する設定を、student の crontab に登録する',
+    goal:s=>/^\s*30\s+3\s+\*\s+\*\s+\*\s+\/home\/student\/backup\.sh\s*$/m.test(s.fs.get('/var/spool/cron/student')?.data||''),
+    trap:s=>/^\s*3\s+30\s/m.test(s.fs.get('/var/spool/cron/student')?.data||'')?'分と時の順が逆です（分 時 日 月 曜日 の順）':null,
+    ans:()=>["echo '30 3 * * * /home/student/backup.sh' | crontab -"],alt:'実機では crontab -e でエディタを開いて書くのが普通です。並びは「分 時 日 月 曜日 コマンド」'},
+  {id:'at',label:'一度だけの予約',q:()=>'10 分後に <code>/home/student/backup.sh</code> を 1 回だけ実行するよう、at で予約する',goal:s=>s.atJobs.some(j=>j.cmd.includes('/home/student/backup.sh')),ans:()=>["echo '/home/student/backup.sh' | at now + 10 minutes"],alt:'実機では at now + 10 minutes と打ち、at> にコマンドを入れて Ctrl+D で終えてもよい。予約の確認は atq、取り消しは atrm'},
+  {id:'journal-u',label:'サービスのログ',q:()=>'systemd のジャーナルから、sshd サービスのログだけを表示する',goal:s=>{ const o=s.flags.lastStdout; return /Server listening/.test(o)&&!/CROND|kernel/.test(o); },ans:()=>['journalctl -u sshd'],alt:'-u はユニットを絞り込む。-n 10 で末尾 10 件、-f で追いかけ表示、-p err で優先度 err 以上'},
+  {id:'logger',label:'ログに書く',q:()=>'システムのログに「<code>backup done</code>」というメッセージを記録する',goal:s=>s.journal.some(e=>e.msg==='backup done'),ans:()=>["logger 'backup done'"],alt:'記録は journalctl や /var/log/messages で確認できます'},
+  {id:'fw-perm',label:'ファイアウォールの恒久設定',q:()=>'firewalld で http サービスを恒久的に（再起動後も）許可し、今の設定にも反映させる',goal:s=>s.fw.permanent.services.has('http')&&s.fw.runtime.services.has('http'),
+    ans:()=>['sudo firewall-cmd --permanent --add-service=http','sudo firewall-cmd --reload'],alt:'--permanent だけでは今の設定は変わらず、--permanent なしだけでは再起動で消えます',pw:true},
+  {id:'mkfs-mount',label:'フォーマットとマウント',q:()=>'追加したパーティション <code>/dev/sdb1</code> を xfs でフォーマットし、<code>/data</code>（作成済み）にマウントする',pre:()=>[['root','mkdir /data']],
+    goal:s=>s.mounts.some(m=>m.dev==='/dev/sdb1'&&m.dir==='/data'),ans:()=>['sudo mkfs.xfs /dev/sdb1','sudo mount /dev/sdb1 /data'],alt:'mkfs -t xfs /dev/sdb1 でもよい。確認は df -hT や lsblk',pw:true},
+  {id:'fstab',label:'起動時の自動マウント',q:()=>'フォーマット済みの <code>/dev/sdb1</code>（xfs）が、起動時に <code>/data</code> へ自動でマウントされるよう <code>/etc/fstab</code> に 1 行追記する',pre:()=>[['root','mkdir /data'],['root','mkfs.xfs /dev/sdb1']],
+    goal:s=>/^\s*(\/dev\/sdb1|UUID=\S+)\s+\/data\s+xfs\s+defaults\s+0\s+0\s*$/m.test(s.fs.get('/etc/fstab').data),
+    trap:s=>!/\/dev\/mapper\/vg0-root/.test(s.fs.get('/etc/fstab').data)?'/etc/fstab の元の行が消えました（> ではなく追記の tee -a か >> を使う）':null,
+    ans:()=>["echo '/dev/sdb1 /data xfs defaults 0 0' | sudo tee -a /etc/fstab"],alt:'列は「デバイス マウント先 種類 オプション dump fsck順」。書いたら sudo mount -a で誤りがないか確かめる',pw:true},
+  {id:'df-h',label:'ディスクの空き',q:()=>'ファイルシステムごとの使用量と空きを、K・M・G の単位つきで表示する',out:()=>'df -h',ans:()=>['df -h'],alt:'-T を足すと種類（xfs など）も出ます。ディレクトリごとの使用量は du -sh'},
+  {id:'ssh-keygen',label:'SSH の鍵ペアを作る',q:()=>'パスフレーズなしの ed25519 の鍵ペアを、既定の場所（<code>~/.ssh/id_ed25519</code>）に作る',goal:s=>!!fp(s,'.ssh/id_ed25519')&&!!fp(s,'.ssh/id_ed25519.pub'),
+    ans:()=>["ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519"],alt:'ssh-keygen -t ed25519 と打ち、保存先とパスフレーズを Enter で既定のままにしてもよい。秘密鍵は 600、公開鍵（.pub）は 644'},
+  {id:'ssh-copy-id',label:'公開鍵を登録する',q:()=>'作成済みの公開鍵を <code>localhost</code> の student に登録し、パスワードなしで ssh できるようにする',pre:()=>["ssh-keygen -t ed25519 -N '' -f /home/student/.ssh/id_ed25519"],ctx:()=>'初めての接続先なので、ホスト鍵の確認には yes と答える',
+    goal:s=>{ const ak=fp(s,'.ssh/authorized_keys'), pub=fp(s,'.ssh/id_ed25519.pub'); return !!ak&&!!pub&&ak.data.includes(pub.data.trim().split(' ')[1]); },
+    ans:()=>['ssh-copy-id localhost'],alt:'登録先は相手の ~/.ssh/authorized_keys。手で追記するなら権限は 600、~/.ssh は 700',pw:true},
+  {id:'dnf-install',label:'パッケージの導入',q:()=>'tree パッケージを、確認の質問なしでインストールする',goal:s=>s.pkgs.has('tree'),ans:()=>['sudo dnf install -y tree'],alt:'-y がなければ Is this ok [y/N] と聞かれます。削除は dnf remove',pw:true},
+  {id:'rpm-qf',label:'どのパッケージのファイルか',q:()=>'<code>/usr/bin/passwd</code> がどのパッケージに含まれるかを、rpm で表示する',out:()=>'rpm -qf /usr/bin/passwd',ans:()=>['rpm -qf /usr/bin/passwd'],alt:'dnf provides /usr/bin/passwd でも調べられます。-ql は中のファイル一覧、-qi は詳細'},
+  {id:'set-default',label:'既定のターゲット',q:()=>'次回の起動から、グラフィカルな画面（<code>graphical.target</code>）で起動するように設定する',goal:s=>/graphical\.target$/.test(s.fs.get('/etc/systemd/system/default.target',false)?.target||''),
+    ans:()=>['sudo systemctl set-default graphical.target'],alt:'今の設定は systemctl get-default。今すぐ切り替えるのは systemctl isolate',pw:true},
+  {id:'mask',label:'起動できなくする',q:()=>'httpd を、手動でも他のサービスの依存関係からでも起動できないようにする',goal:s=>{ const n=s.fs.get('/etc/systemd/system/httpd.service',false); return n?.type==='l'&&n.target==='/dev/null'; },
+    ans:()=>['sudo systemctl mask httpd'],alt:'disable は自動起動をやめるだけで、手動の start はできます。元に戻すのは unmask',pw:true},
+  {id:'ss-tln',label:'待ち受けポート',q:()=>'TCP で待ち受けている（LISTEN の）ポートを、名前に変換せず数字で表示する',out:()=>'ss -tln',ans:()=>['ss -tln'],alt:'t は TCP、l は待ち受け、n は数字のまま。-p を足すと（root なら）プロセス名も出ます'},
+  {id:'ping',label:'疎通の確認',q:()=>'<code>db1</code> に ping を 3 回だけ送って、届くか確かめる',goal:s=>/3 packets transmitted/.test(s.flags.lastStdout),ans:()=>['ping -c 3 db1'],alt:'-c を付けないと Ctrl+C で止めるまで送り続けます'},
+  {id:'nmcli-dns',label:'DNS サーバーの変更',q:()=>'NetworkManager の接続 <code>ens160</code> の DNS サーバーを <code>192.168.10.53</code> に変え、接続を有効にし直して反映させる',goal:s=>s.nm.ens160['ipv4.dns']==='192.168.10.53'&&/192\.168\.10\.53/.test(s.fs.get('/etc/resolv.conf').data),
+    ans:()=>['sudo nmcli connection modify ens160 ipv4.dns 192.168.10.53','sudo nmcli connection up ens160'],alt:'nmcli con mod と省略してもよい。/etc/resolv.conf を直接書き換えても、NetworkManager に上書きされます',pw:true},
+  {id:'hostname',label:'ホスト名の変更',q:()=>'このサーバーのホスト名を <code>web01</code> に恒久的に変える',goal:s=>s.hostname==='web01'&&/^web01$/m.test(s.fs.get('/etc/hostname').data),ans:()=>['sudo hostnamectl set-hostname web01'],alt:'設定は /etc/hostname に書かれます。hostname web01 だけだと再起動で戻ります',pw:true},
+  {id:'timezone',label:'タイムゾーン',q:()=>'システムのタイムゾーンを <code>UTC</code> に変える',goal:s=>s.tz==='UTC',ans:()=>['sudo timedatectl set-timezone UTC'],alt:'候補は timedatectl list-timezones。/etc/localtime が zoneinfo へのリンクになります',pw:true},
+  {id:'chage',label:'パスワードの有効期限',q:()=>'student のパスワードの最大有効日数を 90 日にする',goal:s=>s.fs.get('/etc/shadow').data.split('\n').find(l=>l.startsWith('student:'))?.split(':')[4]==='90',ans:()=>['sudo chage -M 90 student'],alt:'確認は chage -l student。-m 最短日数、-W 警告日数、-E アカウントの失効日',pw:true},
 ];
 
 /* ================= 早見表 ================= */
@@ -631,152 +676,6 @@ const PITS=[
 
 /* ================= 四択 =================
    r: 試験の範囲（101 / 102）。cat: cmd=やりたいこと→コマンド, read=画面の読み方, mean=コマンド→意味, know=仕組みの理解 */
-const QUIZ=[
-  /* ---- 101：GNU と UNIX のコマンド ---- */
-  {id:'c-ls-a',r:'101',cat:'cmd',q:'隠しファイルも含めて一覧を表示するコマンドは？',a:'ls -a',w:['ls -h','ls -r','ls -d'],ex:'-a（all）で . で始まる名前も表示します。-h はサイズの単位、-r は逆順、-d はディレクトリ自体の表示です。'},
-  {id:'c-mkdir-p',r:'101',cat:'cmd',q:'存在しない親ディレクトリもまとめて作るコマンドは？',a:'mkdir -p a/b/c',w:['mkdir -r a/b/c','mkdir -a a/b/c','mkdir -m a/b/c'],ex:'-p（parents）です。-m は権限の指定です。'},
-  {id:'c-rm-r',r:'101',cat:'cmd',q:'中身の入ったディレクトリ dir を中身ごと削除するコマンドは？',a:'rm -r dir',w:['rmdir dir','rm dir','rmdir -f dir'],ex:'rmdir は空のディレクトリしか消せません。-r がない rm はディレクトリを消しません。'},
-  {id:'c-cp-p',r:'101',cat:'cmd',q:'権限や更新日時を保ったままファイルをコピーする cp のオプションは？',a:'-p',w:['-i','-l','-s'],ex:'-p（preserve）です。-i は上書きの確認、-l はハードリンク、-s はシンボリックリンクを作ります。'},
-  {id:'c-ln-s',r:'101',cat:'cmd',q:'/etc/hosts を指すシンボリックリンク h を作るコマンドは？',a:'ln -s /etc/hosts h',w:['ln -s h /etc/hosts','ln /etc/hosts h','link -s /etc/hosts h'],ex:'ln -s の引数は「リンク先、リンクの名前」の順です。-s がないとハードリンクになります。'},
-  {id:'c-head',r:'101',cat:'cmd',q:'ファイルの先頭 5 行を表示するコマンドは？',a:'head -n 5 file',w:['tail -n 5 file','head -c 5 file','less -5 file'],ex:'-c はバイト数です。head -5 file でも同じです。'},
-  {id:'c-tailf',r:'101',cat:'cmd',q:'ログファイルに追記された行を表示し続けるコマンドは？',a:'tail -f /var/log/messages',w:['head -f /var/log/messages','cat -f /var/log/messages','tail -r /var/log/messages'],ex:'-f（follow）です。Ctrl+C で止めます。'},
-  {id:'c-sort-n',r:'101',cat:'cmd',q:'10、9、100 を数値の小さい順に並べる sort のオプションは？',a:'-n',w:['-d','-u','-f'],ex:'-n がないと文字として比べるため、10、100、9 の順になります。-u は重複を除く、-f は大文字小文字を同一視します。'},
-  {id:'c-uniq-c',r:'101',cat:'cmd',q:'ファイルの各行の出現回数を数えるコマンドは？',a:'sort file | uniq -c',w:['uniq -c file','wc -l file','sort -c file'],ex:'uniq は隣り合った重複しかまとめないので、先に sort します。sort -c は並んでいるかの確認です。'},
-  {id:'c-cut',r:'101',cat:'cmd',q:'/etc/passwd からユーザー名（1 列目）だけを取り出すコマンドは？',a:'cut -d: -f1 /etc/passwd',w:['cut -f1 /etc/passwd','cut -c1 /etc/passwd','tr -d: -f1 /etc/passwd'],ex:'cut の既定の区切りはタブなので、-d: を指定します。-c1 は 1 文字目です。'},
-  {id:'c-tr',r:'101',cat:'cmd',q:'ファイル f の英小文字を大文字にして表示するコマンドは？',a:'tr a-z A-Z < f',w:['tr a-z A-Z f','tr -u f','upper f'],ex:'tr はファイル名を引数に取らず、標準入力だけを読みます。tr a-z A-Z f は extra operand のエラーです。'},
-  {id:'c-grep-v',r:'101',cat:'cmd',q:'パターンに一致しない行を表示する grep のオプションは？',a:'-v',w:['-i','-c','-n'],ex:'-v（invert）です。-i は大文字小文字の無視、-c は行数、-n は行番号です。'},
-  {id:'c-grep-E',r:'101',cat:'cmd',q:'error または warn を含む行を表示するコマンドは？',a:"grep -E 'error|warn' f",w:["grep 'error|warn' f","grep -F 'error|warn' f","grep -x 'error|warn' f"],ex:'| は拡張正規表現（-E）の記号です。基本正規表現では \\| と書きます。-F は正規表現を使わない検索です。'},
-  {id:'c-err',r:'101',cat:'cmd',q:'エラーメッセージだけを err.txt に保存する書き方は？',a:'cmd 2> err.txt',w:['cmd > err.txt','cmd 1> err.txt','cmd &< err.txt'],ex:'標準エラー出力はファイル記述子 2 です。> と 1> は標準出力です。'},
-  {id:'c-both',r:'101',cat:'cmd',q:'標準出力と標準エラー出力の両方を out.txt に保存する書き方は？',a:'cmd > out.txt 2>&1',w:['cmd 2>&1 > out.txt','cmd > out.txt 1>&2','cmd >> out.txt'],ex:'リダイレクトは左から処理されます。2>&1 > out.txt では、2 は先に元の 1（画面）を指してしまいます。'},
-  {id:'c-tee',r:'101',cat:'cmd',q:'結果を画面に表示しつつファイルにも保存するコマンドは？',a:'cmd | tee out.txt',w:['cmd > out.txt','cmd | cat out.txt','cmd | xargs out.txt'],ex:'tee は標準入力を標準出力とファイルの両方に書きます。-a で追記です。'},
-  {id:'c-xargs',r:'101',cat:'cmd',q:'find で見つけたファイルをまとめて rm に渡すコマンドは？',a:"find . -name '*.tmp' | xargs rm",w:["find . -name '*.tmp' | rm","find . -name '*.tmp' > rm","rm < find . -name '*.tmp'"],ex:'rm は標準入力を読まないので、xargs で引数に変えて渡します。-exec rm {} \\; や -delete でもよい。'},
-  {id:'c-find-size',r:'101',cat:'cmd',q:'/var 以下で 100MB より大きいファイルを探すコマンドは？',a:'find /var -size +100M',w:['find /var -size 100M','find /var -size -100M','find /var -type +100M'],ex:'+ は「より大きい」、- は「より小さい」、なしは「ちょうど」です。'},
-  {id:'c-tar-c',r:'101',cat:'cmd',q:'dir を gzip で圧縮した a.tar.gz にまとめるコマンドは？',a:'tar czf a.tar.gz dir',w:['tar xzf a.tar.gz dir','tar cjf a.tar.gz dir','tar tzf a.tar.gz dir'],ex:'c が作成、z が gzip、f がファイル名です。j は bzip2、x は展開、t は一覧です。'},
-  {id:'c-tar-x',r:'101',cat:'cmd',q:'a.tar.bz2 を展開するコマンドは？',a:'tar xjf a.tar.bz2',w:['tar cjf a.tar.bz2','tar xJf a.tar.bz2','bunzip2 -x a.tar.bz2'],ex:'j が bzip2、J が xz です。GNU tar は展開のとき形式を自動で判別するので tar xf でも展開できます。'},
-  {id:'c-gzip-k',r:'101',cat:'cmd',q:'元のファイルを残したまま gzip で圧縮するオプションは？',a:'-k',w:['-c','-d','-r'],ex:'gzip は既定で元のファイルを消します。-k（keep）で残します。-c は標準出力へ、-d は展開です。'},
-  {id:'k-comp',r:'101',cat:'know',q:'gzip、bzip2、xz のうち、一般に圧縮率が最も高いのは？',a:'xz',w:['gzip','bzip2','3 つとも同じ'],ex:'一般に xz > bzip2 > gzip の順に圧縮率が高く、gzip が最も速いとされます。拡張子は .xz、.bz2、.gz です。'},
-  {id:'m-dd',r:'101',cat:'mean',q:'dd if=/dev/zero of=file bs=1M count=10 の意味は？',a:'0 で埋めた 10MB のファイルを作る',w:['file を 10 個に分割する','file の先頭 10 行を消す','10MB を超えるファイルを探す'],ex:'dd はブロック単位のコピーです。if が入力、of が出力、bs がブロックの大きさ、count が個数です。'},
-  /* ---- 101：権限とリンク ---- */
-  {id:'c-chmod-755',r:'101',cat:'cmd',q:'所有者は全権限、グループとその他は読み取りと実行だけにする数値は？',a:'chmod 755 f',w:['chmod 644 f','chmod 775 f','chmod 577 f'],ex:'rwx=7、r-x=5 です。所有者・グループ・その他の順に並べます。'},
-  {id:'c-chmod-g',r:'101',cat:'cmd',q:'ほかの権限は変えずに、グループに書き込み権を足すコマンドは？',a:'chmod g+w f',w:['chmod g=w f','chmod u+w f','chmod o+w f'],ex:'+ は足す、- は引く、= はその権限だけにします。g=w だとグループの r と x が外れます。'},
-  {id:'c-sticky',r:'101',cat:'cmd',q:'全員が書き込めるが、他人のファイルは消せないディレクトリにする設定は？',a:'chmod 1777 dir',w:['chmod 2777 dir','chmod 4777 dir','chmod 0777 dir'],ex:'1000 がスティッキービットです。/tmp がこの設定です。2000 は SGID、4000 は SUID です。'},
-  {id:'c-sgid',r:'101',cat:'cmd',q:'ディレクトリの中に作ったファイルが、そのディレクトリのグループを引き継ぐようにする設定は？',a:'chmod g+s dir',w:['chmod u+s dir','chmod +t dir','chmod g+x dir'],ex:'ディレクトリの SGID です。共同作業用のディレクトリでよく使います。'},
-  {id:'c-chown',r:'101',cat:'cmd',q:'ファイル f の所有者を alice、グループを dev にするコマンドは？',a:'chown alice:dev f',w:['chown dev:alice f','chgrp alice:dev f','chmod alice:dev f'],ex:'chown 所有者:グループ の順です。グループだけなら chgrp dev f か chown :dev f。'},
-  {id:'r-perm',r:'101',cat:'read',q:'<code>-rwxr-x--- 1 alice dev 120 report.sh</code> で、グループ dev のメンバー（alice 以外）ができることは？',a:'読み取りと実行',w:['読み取りと書き込み','読み取りだけ','何もできない'],ex:'2 組目の r-x がグループの権限です。3 組目の --- はその他の権限です。'},
-  {id:'r-suid',r:'101',cat:'read',q:'<code>-rwsr-xr-x 1 root root /usr/bin/passwd</code> の s の意味は？',a:'SUID。実行すると所有者（root）の権限で動く',w:['スティッキービット','SGID。グループの権限で動く','シンボリックリンクの印'],ex:'所有者の x の位置の s が SUID です。一般ユーザーが /etc/shadow を更新できるのはこのためです。'},
-  {id:'r-sticky',r:'101',cat:'read',q:'<code>drwxrwxrwt 10 root root /tmp</code> の t の意味は？',a:'所有者と root だけがファイルを削除できる',w:['root だけが書き込める','中のファイルが自動で消える','中のファイルが root のものになる'],ex:'その他の x の位置の t がスティッキービットです。大文字の T は x がない状態です。'},
-  {id:'r-umask',r:'101',cat:'read',q:'umask が 022 のとき、新しく作ったファイルの権限は？',a:'644',w:['755','022','666'],ex:'ファイルの初期値 666 から 022 のビットを落として 644 です。ディレクトリは 777 から落として 755 です。'},
-  {id:'r-umask-d',r:'101',cat:'read',q:'umask が 027 のとき、新しく作ったディレクトリの権限は？',a:'750',w:['640','027','751'],ex:'777 から 027 のビットを落として 750 です。ファイルなら 640 です。'},
-  {id:'k-dir-w',r:'101',cat:'know',q:'自分の書き込み権がないファイルでも削除できるのは、どの場合？',a:'ファイルのあるディレクトリに書き込み権と実行権がある',w:['ファイルに読み取り権がある','ファイルに実行権がある','ファイルの所有者が root である'],ex:'削除はディレクトリの中身（名前の一覧）の変更なので、ディレクトリの権限で決まります。スティッキービットがあると所有者に限られます。'},
-  {id:'k-hard',r:'101',cat:'know',q:'ハードリンクについて正しいものは？',a:'別のファイルシステムやディレクトリには作れない',w:['元のファイルを消すと中身が読めなくなる','i ノード番号が元のファイルと違う','ls -l で l と表示される'],ex:'ハードリンクは同じ i ノードを指す別の名前なので、どちらかを消しても中身は残ります。'},
-  {id:'k-sym',r:'101',cat:'know',q:'リンク先のファイルを削除したシンボリックリンクはどうなる？',a:'リンク切れになり、開くと No such file or directory',w:['中身が自動でコピーされる','リンクも一緒に消える','削除前の中身が読める'],ex:'シンボリックリンクはパスを記録しているだけです。ハードリンクなら中身は残ります。'},
-  {id:'r-inode',r:'101',cat:'read',q:'<code>ls -li</code> で 2 つのファイルの i ノード番号が同じだった。この 2 つの関係は？',a:'ハードリンク（同じ実体）',w:['シンボリックリンク','同じ内容の別ファイル','片方が圧縮ファイル'],ex:'ハードリンクは同じ i ノードを共有します。リンクの数（ls -l の 2 列目）も 2 になります。'},
-  /* ---- 101：FHS とファイルシステム ---- */
-  {id:'k-fhs-etc',r:'101',cat:'know',q:'システムの設定ファイルを置くディレクトリは？',a:'/etc',w:['/var','/opt','/usr/share'],ex:'/var はログなど変化するデータ、/opt は追加のソフトウェアです。'},
-  {id:'k-fhs-var',r:'101',cat:'know',q:'ログやメールのスプールなど、運用中に変化するデータを置くディレクトリは？',a:'/var',w:['/etc','/usr','/boot'],ex:'ログは /var/log に置きます。'},
-  {id:'k-fhs-proc',r:'101',cat:'know',q:'/proc について正しいものは？',a:'カーネルやプロセスの情報を見せる仮想ファイルシステム',w:['プログラムの実行ファイルを置く','起動時に一時ファイルを置く','パッケージの設定を置く'],ex:'/proc/cpuinfo や /proc/meminfo はディスク上のファイルではありません。'},
-  {id:'k-fhs-boot',r:'101',cat:'know',q:'カーネルとブートローダーの設定を置くディレクトリは？',a:'/boot',w:['/root','/bin','/dev'],ex:'/root は root のホームディレクトリ、/dev はデバイスファイルです。'},
-  {id:'c-df',r:'101',cat:'cmd',q:'ファイルシステムごとの使用量と空き容量を表示するコマンドは？',a:'df -h',w:['du -h','free -h','ls -h'],ex:'du はディレクトリが使っている容量、free はメモリです。'},
-  {id:'c-du',r:'101',cat:'cmd',q:'ディレクトリ dir の合計の使用量だけを表示するコマンドは？',a:'du -sh dir',w:['df -sh dir','ls -sh dir','wc -c dir'],ex:'-s で合計だけ、-h で単位付きです。'},
-  {id:'c-mount',r:'101',cat:'cmd',q:'/dev/sdb1 を /mnt にマウントするコマンドは？',a:'mount /dev/sdb1 /mnt',w:['mount /mnt /dev/sdb1','mkfs /dev/sdb1 /mnt','fdisk /dev/sdb1 /mnt'],ex:'mount デバイス マウントポイント の順です。外すのは umount です。'},
-  {id:'c-mkfs',r:'101',cat:'cmd',q:'/dev/sdb1 に ext4 のファイルシステムを作るコマンドは？',a:'mkfs -t ext4 /dev/sdb1',w:['fsck -t ext4 /dev/sdb1','mount -t ext4 /dev/sdb1','fdisk -t ext4 /dev/sdb1'],ex:'mkfs.ext4 /dev/sdb1 でも同じです。fsck は検査と修復です。'},
-  {id:'r-fstab',r:'101',cat:'read',q:'/etc/fstab の 6 列目（最後の列）の意味は？',a:'起動時の fsck の順番（0 は検査しない）',w:['dump の対象かどうか','マウントのオプション','ファイルシステムの種類'],ex:'列は順に、デバイス、マウントポイント、種類、オプション、dump、fsck の順番です。'},
-  {id:'k-swap',r:'101',cat:'know',q:'パーティションをスワップとして使い始める手順は？',a:'mkswap で初期化してから swapon',w:['mkfs -t swap してから mount','swapon してから mkswap','fdisk だけでよい'],ex:'恒久的に使うなら /etc/fstab にも書きます。'},
-  {id:'k-mbr',r:'101',cat:'know',q:'MBR 形式のディスクで作れる基本パーティションの最大数は？',a:'4',w:['8','15','128'],ex:'それ以上は拡張パーティションの中に論理パーティションを作ります。GPT は既定で 128 個です。'},
-  {id:'k-lvm',r:'101',cat:'know',q:'LVM で論理ボリュームを作る順序は？',a:'物理ボリューム → ボリュームグループ → 論理ボリューム',w:['論理ボリューム → ボリュームグループ → 物理ボリューム','ボリュームグループ → 物理ボリューム → 論理ボリューム','パーティション → 論理ボリューム → ボリュームグループ'],ex:'pvcreate、vgcreate、lvcreate の順に作ります。'},
-  /* ---- 101：プロセス ---- */
-  {id:'c-ps',r:'101',cat:'cmd',q:'すべてのユーザーのプロセスを詳しく表示するコマンドは？',a:'ps aux',w:['ps','jobs','pstree -u'],ex:'ps -ef でもほぼ同じ情報です。引数なしの ps は今の端末のプロセスだけです。'},
-  {id:'c-kill9',r:'101',cat:'cmd',q:'終了要求を無視するプロセス（PID 1234）を強制終了するコマンドは？',a:'kill -9 1234',w:['kill 1234','kill -1 1234','kill -19 1234'],ex:'9 は SIGKILL で、プロセスが無視できません。既定は 15 の SIGTERM、1 は SIGHUP、19 は SIGSTOP です。'},
-  {id:'k-sig',r:'101',cat:'know',q:'kill にシグナルを指定しないときに送られるシグナルは？',a:'SIGTERM（15）',w:['SIGKILL（9）','SIGHUP（1）','SIGINT（2）'],ex:'SIGINT は Ctrl+C で送られるシグナルです。'},
-  {id:'m-hup',r:'101',cat:'mean',q:'多くのデーモンで kill -HUP PID（SIGHUP）を送るとどうなる？',a:'設定ファイルを読み直す',w:['すぐに強制終了する','一時停止する','ログを消す'],ex:'本来は端末の切断を伝えるシグナルですが、デーモンでは再読み込みの合図に使われます。'},
-  {id:'c-nice',r:'101',cat:'cmd',q:'優先度を下げて（nice 値 10 で）コマンドを起動するのは？',a:'nice -n 10 cmd',w:['renice -n 10 cmd','nohup -n 10 cmd','top -n 10 cmd'],ex:'動いているプロセスの nice 値を変えるのは renice -n 10 -p PID です。'},
-  {id:'k-nice',r:'101',cat:'know',q:'nice 値について正しいものは？',a:'-20〜19 で、値が小さいほど優先度が高い',w:['0〜99 で、大きいほど優先度が高い','一般ユーザーも自由に下げられる','既定値は 10'],ex:'一般ユーザーは nice 値を上げる（優先度を下げる）ことしかできません。既定は 0 です。'},
-  {id:'c-nohup',r:'101',cat:'cmd',q:'ログアウトしても処理を続けさせるコマンドは？',a:'nohup cmd &',w:['cmd &','bg cmd','exec cmd'],ex:'nohup は SIGHUP を無視させます。出力は nohup.out に書かれます。'},
-  {id:'c-bg',r:'101',cat:'cmd',q:'Ctrl+Z で一時停止したジョブを、バックグラウンドで再開するコマンドは？',a:'bg',w:['fg','jobs','wait'],ex:'fg はフォアグラウンドで再開、jobs はジョブの一覧です。'},
-  {id:'r-stat',r:'101',cat:'read',q:'ps の STAT 列が Z のプロセスは？',a:'ゾンビ（終了したが親が後始末していない）',w:['スリープ中','停止中','実行中'],ex:'R が実行中、S がスリープ、T が停止、Z がゾンビです。'},
-  /* ---- 101：パッケージと起動 ---- */
-  {id:'c-rpm-qa',r:'101',cat:'cmd',q:'インストール済みのパッケージをすべて表示する rpm のオプションは？',a:'rpm -qa',w:['rpm -ql','rpm -qf','rpm -qi'],ex:'-ql はパッケージのファイル一覧、-qf はファイルがどのパッケージのものか、-qi は情報です。'},
-  {id:'c-rpm-qf',r:'101',cat:'cmd',q:'/usr/bin/ls がどのパッケージに含まれるかを調べるコマンドは？',a:'rpm -qf /usr/bin/ls',w:['rpm -ql /usr/bin/ls','rpm -qi /usr/bin/ls','dnf list /usr/bin/ls'],ex:'Debian 系では dpkg -S /usr/bin/ls です。'},
-  {id:'c-dnf',r:'101',cat:'cmd',q:'RHEL 系で、依存関係も含めて httpd をインストールするコマンドは？',a:'dnf install httpd',w:['rpm -q httpd','dnf get httpd','dpkg -i httpd'],ex:'rpm -i は依存関係を解決しません。dnf（以前は yum）がリポジトリから依存も含めて入れます。'},
-  {id:'c-apt',r:'101',cat:'cmd',q:'Debian 系で、リポジトリのパッケージ一覧を最新にするコマンドは？',a:'apt update',w:['apt upgrade','apt install','dpkg -l'],ex:'upgrade は実際にパッケージを更新します。update は一覧の取得だけです。'},
-  {id:'c-dpkg',r:'101',cat:'cmd',q:'Debian 系で、インストール済みのパッケージの一覧を表示するコマンドは？',a:'dpkg -l',w:['dpkg -i','dpkg -L','dpkg -S'],ex:'-i はインストール、-L はパッケージのファイル一覧、-S はファイルからパッケージを探します。'},
-  {id:'r-rpmname',r:'101',cat:'read',q:'<code>httpd-2.4.57-5.el9.x86_64.rpm</code> の x86_64 は何を表す？',a:'アーキテクチャ',w:['バージョン','リリース番号','パッケージの名前'],ex:'名前-バージョン-リリース.アーキテクチャ.rpm の形です。noarch はどの CPU でも使えるもの。'},
-  {id:'c-ldd',r:'101',cat:'cmd',q:'プログラムが使う共有ライブラリを表示するコマンドは？',a:'ldd /usr/bin/ls',w:['ldconfig /usr/bin/ls','lsmod /usr/bin/ls','file -l /usr/bin/ls'],ex:'ldconfig はライブラリのキャッシュ（/etc/ld.so.cache）を更新するコマンドです。'},
-  {id:'c-ldconfig',r:'101',cat:'cmd',q:'/etc/ld.so.conf に共有ライブラリの場所を追加した後に実行するコマンドは？',a:'ldconfig',w:['ldd','depmod','modprobe'],ex:'一時的に指定するなら環境変数 LD_LIBRARY_PATH を使います。'},
-  {id:'c-modprobe',r:'101',cat:'cmd',q:'依存するモジュールも含めてカーネルモジュールを読み込むコマンドは？',a:'modprobe',w:['insmod','lsmod','rmmod'],ex:'insmod は依存関係を解決しません。lsmod は読み込み済みの一覧です。'},
-  {id:'c-dmesg',r:'101',cat:'cmd',q:'起動時などのカーネルのメッセージを表示するコマンドは？',a:'dmesg',w:['lsmod','uname -a','last'],ex:'journalctl -k でも表示できます。'},
-  {id:'k-boot',r:'101',cat:'know',q:'電源を入れてからの起動の順序として正しいものは？',a:'BIOS/UEFI → ブートローダー（GRUB 2） → カーネル → systemd',w:['ブートローダー → BIOS/UEFI → systemd → カーネル','カーネル → BIOS/UEFI → GRUB 2 → systemd','systemd → カーネル → GRUB 2 → BIOS/UEFI'],ex:'systemd は PID 1 の最初のプロセスです。'},
-  {id:'k-target',r:'101',cat:'know',q:'従来のランレベル 3（GUI なしのマルチユーザー）にあたる systemd のターゲットは？',a:'multi-user.target',w:['graphical.target','rescue.target','default.target'],ex:'ランレベル 5 が graphical.target、1 が rescue.target です。'},
-  {id:'c-default',r:'101',cat:'cmd',q:'次回から GUI で起動するように既定のターゲットを変えるコマンドは？',a:'systemctl set-default graphical.target',w:['systemctl isolate graphical.target','systemctl enable graphical.target','systemctl start graphical.target'],ex:'isolate は今すぐ切り替えるだけで、次回の起動には影響しません。'},
-  {id:'c-grub',r:'101',cat:'cmd',q:'RHEL 系で /etc/default/grub を変更した後、設定を反映させるコマンドは？',a:'grub2-mkconfig -o /boot/grub2/grub.cfg',w:['grub2-install /boot/grub2/grub.cfg','update-grub -o /etc/default/grub','systemctl reload grub'],ex:'Debian 系では update-grub が同じ役割です。'},
-  /* ---- 101：vi ---- */
-  {id:'c-vi-wq',r:'101',cat:'cmd',q:'vi で保存して終了するコマンドは？',a:':wq',w:[':q!',':w!','ZQ'],ex:':q! は保存せずに終了です。ZZ も保存して終了します。'},
-  {id:'c-vi-q',r:'101',cat:'cmd',q:'vi で変更を保存せずに終了するコマンドは？',a:':q!',w:[':wq',':x','ZZ'],ex:':x と ZZ は保存して終了です。'},
-  {id:'c-vi-dd',r:'101',cat:'cmd',q:'vi のコマンドモードで、カーソルのある行を削除するキーは？',a:'dd',w:['yy','x','D'],ex:'yy は行のコピー、x は 1 文字の削除、D はカーソルから行末までの削除です。'},
-  {id:'c-vi-search',r:'101',cat:'cmd',q:'vi でカーソルより後ろ（下方向）へ word を検索するのは？',a:'/word',w:['?word',':word','n word'],ex:'?word は上方向です。n で次、N で逆方向の次を探します。'},
-  /* ---- 102：シェルとスクリプト ---- */
-  {id:'m-and',r:'102',cat:'mean',q:'<code>cmd1 &amp;&amp; cmd2</code> の動きは？',a:'cmd1 が成功したときだけ cmd2 を実行する',w:['cmd1 が失敗したときだけ cmd2 を実行する','cmd1 と cmd2 を同時に実行する','結果にかかわらず両方を実行する'],ex:'|| は失敗したときだけ、; は結果にかかわらず実行します。'},
-  {id:'m-status',r:'102',cat:'mean',q:'<code>echo $?</code> で表示されるものは？',a:'直前のコマンドの終了ステータス',w:['シェルのプロセス ID','引数の個数','直前のコマンドの引数'],ex:'0 が成功、0 以外が失敗です。$$ はシェルの PID、$# は引数の個数です。'},
-  {id:'m-argc',r:'102',cat:'mean',q:'シェルスクリプトの中で、渡された引数の個数を表す変数は？',a:'$#',w:['$0','$@','$$'],ex:'$0 はスクリプトの名前、$1〜$9 は各引数、$@ はすべての引数です。'},
-  {id:'m-export',r:'102',cat:'mean',q:'<code>export LANG=C</code> の export の役割は？',a:'子プロセスにも変数を引き継ぐ',w:['変数を読み取り専用にする','変数を削除する','設定ファイルに保存する'],ex:'export しない変数はシェル変数で、そのシェルの中だけで使えます。'},
-  {id:'m-source',r:'102',cat:'mean',q:'<code>source ~/.bashrc</code>（または <code>. ~/.bashrc</code>）の動きは？',a:'今のシェルの中で実行するので、設定がそのまま残る',w:['新しいシェルを起動して実行する','実行権がないと動かない','ファイルを編集する'],ex:'bash ~/.bashrc は子のシェルで実行されるので、終わると設定は消えます。'},
-  {id:'k-profile',r:'102',cat:'know',q:'ログインしたときに読み込まれる、ユーザーごとの設定ファイルは？',a:'~/.bash_profile',w:['~/.bash_logout','/etc/skel','~/.bash_history'],ex:'~/.bashrc は対話的なシェルを起動するたびに読まれます。多くの環境では .bash_profile から .bashrc を読みます。'},
-  {id:'k-quote',r:'102',cat:'know',q:'<code>echo \'$HOME\'</code> の表示は？',a:'$HOME',w:['/home/student','HOME','何も表示されない'],ex:'シングルクォートの中では変数も展開されません。ダブルクォートなら /home/student です。'},
-  {id:'k-shebang',r:'102',cat:'know',q:'スクリプトの 1 行目の <code>#!/bin/bash</code> の役割は？',a:'スクリプトを実行するインタープリターを指定する',w:['コメントなので意味はない','実行権を付ける','変数を初期化する'],ex:'シバン（shebang）と呼びます。./script.sh で実行したときに使われます。'},
-  {id:'k-dot',r:'102',cat:'know',q:'カレントディレクトリの script.sh を実行するとき、./ が必要な理由は？',a:'カレントディレクトリが PATH に含まれていないから',w:['実行権を付けるため','root で実行するため','bash を起動するため'],ex:'PATH にある場所のコマンドだけが名前だけで実行できます。'},
-  {id:'k-for',r:'102',cat:'know',q:'1、2、3 を順に表示する for 文として正しいものは？',a:'for i in 1 2 3; do echo $i; done',w:['for i in 1 2 3; echo $i; done','for (i in 1 2 3) { echo $i }','for i = 1 to 3; do echo $i; next'],ex:'for 変数 in 値の並び; do 処理; done の形です。seq 1 3 を使って for i in $(seq 1 3) とも書けます。'},
-  {id:'k-if',r:'102',cat:'know',q:'ファイル f があるときだけ処理する if 文は？',a:'if [ -f f ]; then echo ok; fi',w:['if [-f f] then echo ok; fi','if ( -f f ); echo ok; end','if test -f f { echo ok }'],ex:'[ の後と ] の前には空白が必要です。-d はディレクトリ、-e は存在です。'},
-  {id:'k-test-eq',r:'102',cat:'know',q:'変数 n が整数として 10 と等しいかを調べる test の書き方は？',a:'[ "$n" -eq 10 ]',w:['[ "$n" = 10 ]','[ "$n" == -10 ]','[ $n -is 10 ]'],ex:'-eq は整数の比較、= は文字列の比較です。-lt、-gt なども整数の比較です。'},
-  {id:'m-read',r:'102',cat:'mean',q:'スクリプトの中の <code>read name</code> の動きは？',a:'標準入力から 1 行読んで変数 name に入れる',w:['ファイル name を読む','変数 name を表示する','name という名前のコマンドを実行する'],ex:'read -p "名前: " name のように、表示する文も指定できます。'},
-  {id:'m-hist',r:'102',cat:'mean',q:'bash で <code>!!</code> と打つと？',a:'直前のコマンドをもう一度実行する',w:['直前のコマンドを取り消す','シェルを終了する','履歴を消す'],ex:'!番号 で履歴の番号を、!文字列 でその文字列で始まる直近のコマンドを実行します。'},
-  {id:'k-alias',r:'102',cat:'know',q:'エイリアスを、ログインのたびに使えるようにするには？',a:'~/.bashrc に alias の行を書く',w:['alias を打つだけでよい','/etc/hosts に書く','export alias を打つ'],ex:'コマンドで作ったエイリアスは、そのシェルを閉じると消えます。'},
-  /* ---- 102：ユーザーと権限の管理 ---- */
-  {id:'r-passwd',r:'102',cat:'read',q:'<code>alice:x:1001:1002::/home/alice:/bin/bash</code> の 1001 は？',a:'UID',w:['GID','パスワードの有効期限','最後にログインした日'],ex:'名前:パスワード:UID:GID:コメント:ホーム:シェル の順です。1002 は GID です。'},
-  {id:'r-passwd-x',r:'102',cat:'read',q:'/etc/passwd の 2 列目の x の意味は？',a:'パスワードは /etc/shadow に保存されている',w:['パスワードが設定されていない','アカウントがロックされている','実行権がある'],ex:'/etc/shadow は一般ユーザーが読めないので、ハッシュを隠せます。'},
-  {id:'r-shadow',r:'102',cat:'read',q:'RHEL 系で useradd した直後の /etc/shadow の 2 列目が <code>!!</code> のユーザーは？',a:'パスワードが未設定で、パスワードではログインできない',w:['パスワードが空で、誰でもログインできる','パスワードの期限が切れている','root と同じ権限を持つ'],ex:'passwd で設定すると $6$ で始まるハッシュになります。! が付くとロックです。'},
-  {id:'m-usermod-G',r:'102',cat:'mean',q:'alice が wheel と dev に所属しているとき、<code>usermod -G web alice</code> を実行すると？',a:'補助グループが web だけになる',w:['web が追加され 3 つになる','エラーになる','主グループが web になる'],ex:'追加するなら -a を付けて usermod -aG web alice です。主グループの変更は -g です。'},
-  {id:'k-relogin',r:'102',cat:'know',q:'ログイン中のユーザーを usermod -aG でグループに追加した。今のシェルではどうなる？',a:'ログインし直すまで新しいグループの権限は使えない',w:['すぐに使える','ログアウトさせられる','再起動が必要'],ex:'グループの所属はログインした時点で決まります。id（引数なし）で今の所属を確認できます。'},
-  {id:'k-skel',r:'102',cat:'know',q:'useradd でホームディレクトリを作ったときにコピーされるファイルの置き場所は？',a:'/etc/skel',w:['/etc/default','/home/skel','/usr/share/home'],ex:'.bash_profile や .bashrc の雛形が入っています。'},
-  {id:'c-chage',r:'102',cat:'cmd',q:'パスワードの有効期限を確認・変更するコマンドは？',a:'chage',w:['passwd -e','usermod -x','expire'],ex:'chage -l alice で現在の設定を表示します。-M で最長日数を設定します。'},
-  {id:'m-su-',r:'102',cat:'mean',q:'<code>su - alice</code> の - の役割は？',a:'ログインシェルとして切り替え、環境変数やカレントディレクトリも alice のものにする',w:['パスワードを聞かないようにする','root に切り替える','alice をログアウトさせる'],ex:'- がないと、元のユーザーの環境やカレントディレクトリが残ります。'},
-  {id:'k-sudo-pw',r:'102',cat:'know',q:'student が sudo を実行したときに聞かれるパスワードは？',a:'student 自身のパスワード',w:['root のパスワード','sudo 専用のパスワード','パスワードは聞かれない'],ex:'su は切り替え先（root など）のパスワードを聞きます。'},
-  {id:'k-visudo',r:'102',cat:'know',q:'sudo の設定ファイル /etc/sudoers を編集するのに使うコマンドは？',a:'visudo',w:['vi /etc/sudoers.conf','sudo -e','usermod -s'],ex:'visudo は保存時に文法を確認し、壊れた設定で sudo が使えなくなるのを防ぎます。'},
-  {id:'c-suid-find',r:'102',cat:'cmd',q:'SUID が付いたファイルを探すコマンドは？',a:'find / -perm -4000',w:['find / -perm 777','find / -perm -2000','find / -type s'],ex:'-4000 は「このビットを含む」の意味です。-2000 は SGID です。'},
-  /* ---- 102：ジョブの自動化とローカライズ ---- */
-  {id:'r-cron',r:'102',cat:'read',q:'crontab の <code>30 2 * * 1 /usr/local/bin/backup.sh</code> はいつ実行される？',a:'毎週月曜日の 2 時 30 分',w:['毎月 1 日の 2 時 30 分','毎日 2 時と 30 時','毎週月曜日の 30 時 2 分'],ex:'分 時 日 月 曜日 の順です。曜日は 0 と 7 が日曜です。'},
-  {id:'r-cron2',r:'102',cat:'read',q:'crontab の <code>*/15 * * * *</code> の意味は？',a:'15 分ごと',w:['毎時 15 分','15 時ちょうど','15 日ごと'],ex:'*/n は「n ごと」です。毎時 15 分は 15 * * * * です。'},
-  {id:'c-crontab',r:'102',cat:'cmd',q:'自分の cron の設定を編集するコマンドは？',a:'crontab -e',w:['crontab -r','vi /etc/crontab','cron -e'],ex:'-l で表示、-r で削除です。/etc/crontab にはユーザー名の列があります。'},
-  {id:'k-at',r:'102',cat:'know',q:'指定した日時に 1 回だけコマンドを実行するには？',a:'at',w:['cron','nohup','watch'],ex:'atq で予約の一覧、atrm で取り消しです。'},
-  {id:'k-tz',r:'102',cat:'know',q:'システムのタイムゾーンを東京にするコマンドは？',a:'timedatectl set-timezone Asia/Tokyo',w:['date -z Asia/Tokyo','localectl set-timezone Asia/Tokyo','export TZONE=Tokyo'],ex:'タイムゾーンの設定は /etc/localtime（zoneinfo へのリンク）に反映されます。'},
-  {id:'k-lang',r:'102',cat:'know',q:'LC_ALL、LC_MESSAGES、LANG を設定したとき、最も優先されるのは？',a:'LC_ALL',w:['LANG','LC_MESSAGES','最後に設定したもの'],ex:'LC_ALL > LC_*（個別） > LANG の順です。LANG=C ならメッセージは英語になります。'},
-  {id:'k-iconv',r:'102',cat:'know',q:'文字コードを Shift_JIS から UTF-8 に変換するコマンドは？',a:'iconv -f SJIS -t UTF-8 file',w:['tr -f SJIS -t UTF-8 file','locale -c UTF-8 file','nkf --lang file'],ex:'-f が変換前、-t が変換後の文字コードです。'},
-  /* ---- 102：サービスとログ ---- */
-  {id:'m-enable',r:'102',cat:'mean',q:'<code>systemctl enable httpd</code> の動きは？',a:'次回の起動から自動で起動するようにする（今は起動しない）',w:['今すぐ起動する','今すぐ起動し、次回も起動する','インストールする'],ex:'今すぐ起動するのは start です。enable --now で両方をまとめて行えます。'},
-  {id:'c-journal',r:'102',cat:'cmd',q:'sshd サービスのログだけを journald から表示するコマンドは？',a:'journalctl -u sshd',w:['journalctl -k sshd','systemctl log sshd','tail -u sshd'],ex:'-u でユニットを指定します。-f で追いかけ表示、-k はカーネルのメッセージです。'},
-  {id:'r-rsyslog',r:'102',cat:'read',q:'rsyslog の設定 <code>authpriv.* /var/log/secure</code> の意味は？',a:'認証関係のすべての重要度のメッセージを /var/log/secure に書く',w:['/var/log/secure を暗号化する','root だけがログを読める','認証に失敗したときだけ記録する'],ex:'ファシリティ.プライオリティ 出力先 の形です。* はすべてのプライオリティです。'},
-  {id:'k-logrotate',r:'102',cat:'know',q:'ログファイルを定期的に切り替え、古いものを圧縮・削除する仕組みは？',a:'logrotate',w:['logger','journalctl --vacuum','rsyslogd -r'],ex:'設定は /etc/logrotate.conf と /etc/logrotate.d/ です。logger はログを書き込むコマンドです。'},
-  {id:'k-ntp',r:'102',cat:'know',q:'RHEL 系で時刻を NTP サーバーと合わせる標準のサービスは？',a:'chronyd',w:['ntpdate','timedatectl','hwclock'],ex:'chronyc sources で同期先を確認できます。NTP は UDP の 123 番を使います。'},
-  {id:'k-mail',r:'102',cat:'know',q:'メールの別名を /etc/aliases に書いた後に実行するコマンドは？',a:'newaliases',w:['postfix reload','mail -a','aliases -u'],ex:'/etc/aliases はデータベースに変換して使われます。'},
-  /* ---- 102：ネットワーク ---- */
-  {id:'k-port',r:'102',cat:'know',q:'SSH が使う TCP のポート番号は？',a:'22',w:['23','25','443'],ex:'23 は telnet、25 は SMTP、443 は HTTPS です。'},
-  {id:'k-port2',r:'102',cat:'know',q:'ポート番号とサービスの組み合わせで正しいものは？',a:'53 → DNS',w:['110 → IMAP','143 → POP3','80 → HTTPS'],ex:'110 が POP3、143 が IMAP、80 が HTTP、443 が HTTPS です。'},
-  {id:'k-private',r:'102',cat:'know',q:'プライベート IPv4 アドレスでないものは？',a:'172.32.0.1',w:['10.1.2.3','172.16.0.1','192.168.1.1'],ex:'プライベートアドレスは 10.0.0.0/8、172.16.0.0/12（172.16〜172.31）、192.168.0.0/16 です。'},
-  {id:'k-ipv6',r:'102',cat:'know',q:'IPv6 アドレスの長さは？',a:'128 ビット',w:['32 ビット','64 ビット','256 ビット'],ex:'IPv4 は 32 ビットです。IPv6 のループバックは ::1 です。'},
-  {id:'r-ip',r:'102',cat:'read',q:'<code>inet 192.168.10.20/24</code> のサブネットマスクは？',a:'255.255.255.0',w:['255.255.0.0','255.255.255.240','255.0.0.0'],ex:'/24 は先頭 24 ビットがネットワーク部であることを表します。'},
-  {id:'c-ip-r',r:'102',cat:'cmd',q:'ルーティングテーブル（デフォルトゲートウェイなど）を表示するコマンドは？',a:'ip route',w:['ip addr','ss -tln','hostname -I'],ex:'ip r と省略できます。以前は route や netstat -r を使いました。'},
-  {id:'r-ss',r:'102',cat:'read',q:'<code>ss -tln</code> に <code>LISTEN 0 128 0.0.0.0:22 0.0.0.0:*</code> と出た。意味は？',a:'すべての IPv4 アドレスで TCP の 22 番を待ち受けている',w:['22 番への接続が 128 件ある','22 番が閉じられている','0.0.0.0 に接続中'],ex:'-t は TCP、-l は待ち受け中、-n は番号のまま表示です。'},
-  {id:'k-resolv',r:'102',cat:'know',q:'問い合わせ先の DNS サーバーを指定するファイルは？',a:'/etc/resolv.conf',w:['/etc/hosts','/etc/hostname','/etc/services'],ex:'/etc/hosts は名前と IP アドレスの対応を直接書くファイルです。'},
-  {id:'k-nsswitch',r:'102',cat:'know',q:'名前解決で /etc/hosts と DNS のどちらを先に使うかを決めるファイルは？',a:'/etc/nsswitch.conf',w:['/etc/resolv.conf','/etc/host.conf.d','/etc/sysconfig/dns'],ex:'hosts: files dns なら /etc/hosts が先です。'},
-  {id:'c-dig',r:'102',cat:'cmd',q:'DNS サーバーに問い合わせて名前解決の結果を詳しく表示するコマンドは？',a:'dig www.example.com',w:['ping -d www.example.com','route www.example.com','hostname www.example.com'],ex:'host や nslookup でも問い合わせられます。'},
-  /* ---- 102：セキュリティ ---- */
-  {id:'k-authkeys',r:'102',cat:'know',q:'SSH の公開鍵認証で、接続先のサーバーに公開鍵を置くファイルは？',a:'~/.ssh/authorized_keys',w:['~/.ssh/id_rsa','/etc/ssh/sshd_config','~/.ssh/known_hosts'],ex:'鍵の組は ssh-keygen で作ります。known_hosts は接続先サーバーの鍵の記録です。'},
-  {id:'k-gpg',r:'102',cat:'know',q:'GnuPG で、ファイルを相手の公開鍵で暗号化するコマンドは？',a:'gpg -e -r 相手 file',w:['gpg --gen-key file','gpg -d file','ssh-keygen -e file'],ex:'-e が暗号化、-d が復号、--gen-key が鍵の作成です。'},
-  {id:'c-who',r:'102',cat:'cmd',q:'過去のログインの記録（いつ誰がログインしたか）を表示するコマンドは？',a:'last',w:['who','w','id'],ex:'who と w は今ログインしているユーザーを表示します。'},
-  {id:'c-lsof',r:'102',cat:'cmd',q:'TCP の 80 番を使っているプロセスを調べるコマンドは？',a:'lsof -i :80',w:['ps -p 80','kill -l 80','ip port 80'],ex:'ss -tlnp でも、待ち受けているプロセスを表示できます。'},
-  {id:'k-nologin',r:'102',cat:'know',q:'/etc/nologin というファイルがあるとどうなる？',a:'root 以外のユーザーがログインできなくなる',w:['root がログインできなくなる','パスワードなしでログインできる','ログインの記録が残らなくなる'],ex:'メンテナンス中などに使います。中身はログインを拒否するときに表示されます。'},
-  {id:'k-container',r:'102',cat:'know',q:'コンテナと仮想マシンの違いとして正しいものは？',a:'コンテナはホストの OS のカーネルを共有する',w:['コンテナはそれぞれが自分のカーネルを持つ','仮想マシンはホストのカーネルを共有する','コンテナは仮想マシンより起動に時間がかかる'],ex:'コンテナはカーネルを共有するので軽量で起動が速く、仮想マシンはゲスト OS ごとにカーネルが動きます。'},
-  {id:'k-display',r:'102',cat:'know',q:'X Window System で、X クライアントの表示先を指定する環境変数は？',a:'DISPLAY',w:['XTERM','SCREEN','X11HOST'],ex:'例えば DISPLAY=:0 は、このマシンの最初のディスプレイです。'},
-];
 
 /* ================= 画面側 ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -840,6 +739,7 @@ function showTip(el,kind,x){
   el.hidden=false;
   if(kind==='stdin') el.innerHTML=`<b>入力待ちの状態です。</b> <code>${esc(x)}</code> にファイル名を渡していないので、キーボードからの入力を待つ動きになります。実機では <code>Ctrl+D</code> で入力を終え、<code>Ctrl+C</code> で中断します。`;
   else if(x==="'"||x==='"') el.innerHTML=`<b>引用符が閉じていません。</b> プロンプトの <code>&gt;</code> は、閉じの <code>${esc(x)}</code> を待っている印です。<code>${esc(x)}</code> を打つと続きとして実行され、<code>Ctrl+C</code> で取り消せます。`;
+  else if(x==='syntax') el.innerHTML='<b>構文の途中です。</b> <code>if</code> は <code>fi</code>、<code>for</code>・<code>while</code> は <code>done</code>、<code>case</code> は <code>esac</code>、<code>{</code> は <code>}</code> で閉じるまで、続きの行を待つ <code>&gt;</code> が出ます。1 行で書くときは <code>;</code> で区切ります（例: <code>for f in *; do echo $f; done</code>）。<code>Ctrl+C</code> で取り消せます。';
   else el.innerHTML='<b>コマンドがまだ終わっていません。</b> 行末の <code>|</code>、<code>&amp;&amp;</code>、<code>\\</code> などの後は、続きを待つ <code>&gt;</code> が出ます。続きを打つか、<code>Ctrl+C</code> で取り消します。';
 }
 
@@ -966,18 +866,51 @@ $('#reftable').addEventListener('click',e=>{ const c=e.target.closest('.hideable
 $('#reftable').addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('hideable')){ e.preventDefault(); e.target.classList.toggle('shown'); } });
 $('#revealAll').addEventListener('change',e=>$('#ref').classList.toggle('reveal',e.target.checked));
 $('#pits').innerHTML=PITS.map(p=>`<li>${p}</li>`).join('');
+/* 出題範囲との対応表。値は「端末で練習できるコマンド」。空文字は端末では扱わない項目 */
+const COVER={
+  '1.01.1':'ログインとプロンプト、su、sudo、exit、man の代わりに --help','1.01.2':'','1.01.3':'',
+  '1.02.1':'systemctl（start/stop/enable/disable/mask/set-default/get-default/isolate/list-timers）、journalctl --list-boots、shutdown',
+  '1.02.2':'ps、top -b、pstree、kill、killall、pkill、nice、renice、nohup、&、jobs、fg、bg、uptime、w、free',
+  '1.03.1':'chmod、chown、chgrp、umask、SUID・SGID・スティッキービット','1.03.2':'ls、cp、mv、rm、mkdir、touch、tar、gzip、bzip2、xz、dd、file',
+  '1.03.3':'ln、ln -s、ls -i','1.03.4':'find、locate、updatedb、which、type、whereis',
+  '1.04.1':'変数、export、alias、history、引用符、コマンド置換','1.04.2':'cat、head、tail、cut、sort、uniq、tr、wc、sed、nl、hexdump、sha256sum、md5sum',
+  '1.04.3':'>、>>、2>、2>&1、|、tee、xargs','1.04.4':'grep（-E -i -v -n -c -r）、sed','1.04.5':'',
+  '1.05.1':'','1.05.2':'rpm（-qa -qf -qi -ql -qc -V -e）、dnf（install/remove/search/info/provides/repolist/history/config-manager）',
+  '1.06.1':'lsmod、modprobe、modinfo、lspci、lsusb、lscpu、/proc','1.06.2':'lsblk、fdisk -l、blkid（パーティションの作成そのものは四択）',
+  '1.06.3':'mkfs、mount、umount、/etc/fstab、mount -a、findmnt、df、du、mkswap、swapon、fallocate',
+  '1.07.1':'',
+  '1.08.1':'.bash_profile・.bashrc の読まれ方、export、alias、PATH','1.08.2':'if、for、while、case、関数、read、test、$?、$#、$@、bash -x',
+  '1.09.1':'/etc/services、ss','1.09.2':'ip（addr/route/link）、nmcli、hostnamectl、/etc/hosts、/etc/resolv.conf',
+  '1.09.3':'ping、tracepath、host、dig、ss、nc、ip route','1.09.4':'scp、curl、wget、ssh',
+  '1.10.1':'useradd、usermod、userdel、passwd、groupadd、groupmod、chage、id、getent','1.10.2':'crontab、at、atq、atrm、/etc/crontab、cron.allow・cron.deny',
+  '1.10.3':'locale、localectl、iconv、date、TZ','1.11.1':'date、timedatectl、hwclock、chronyc',
+  '1.11.2':'journalctl（-u -p -n -f -k -t）、logger、/var/log/messages・secure・cron',
+  '1.12.1':'sudo、su、/etc/sudoers、ulimit、last、w、find -perm','1.12.2':'firewall-cmd、ss、lsof -i、fuser、systemctl disable',
+  '1.12.3':'ssh-keygen、ssh-copy-id、ssh-agent、ssh-add、~/.ssh/authorized_keys、known_hosts','1.13.1':'systemd-detect-virt（ほかは四択）','1.13.2':'',
+};
+{ const cnt={}; QUIZ.forEach(x=>{ cnt[x.o]=(cnt[x.o]||0)+1; });
+  $('#covtable').innerHTML='<thead><tr><th>小項目</th><th>重要度</th><th>四択</th><th>端末で練習できる内容</th></tr></thead><tbody>'+
+    Object.entries(LX_OBJ).map(([o,[name,w]])=>`<tr><td>${o} ${esc(name)}</td><td class="n">${w}</td><td class="n">${cnt[o]||0}</td><td>${COVER[o]?esc(COVER[o]):'<span class="cov-no">端末では扱わない</span>'}</td></tr>`).join('')+'</tbody>'; }
 $('#script').innerHTML=solution(PROBLEMS[0]).map(([p,c,n])=>{ const shown=/password/i.test(p)?'（入力は表示されない）':c;
   return `<span class="p">${esc(p)}</span>${esc(shown)}${n?`   <span class="c"># ${esc(typeof n==='number'?circ(n):n)}</span>`:''}`; }).join('\n');
 $('#scriptToggle').addEventListener('click',e=>{ const s=$('#script'); s.hidden=!s.hidden; e.target.textContent=s.hidden?'表示する':'隠す'; });
 
 /* ================= 四択の画面 ================= */
+/* 問題は quiz.js。小項目の番号（1.08.2 など）から、試験（101 / 102）と主題（1.08）を決める */
 const QCAT={cmd:'やりたいこと → コマンド',read:'画面・設定の読み方',mean:'コマンド → 意味',know:'仕組みの理解'};
+const TOPICS={'1.01':'Linux環境の利用とインストール','1.02':'システムの起動とプロセス管理','1.03':'ファイル・ディレクトリの操作と管理','1.04':'GNUとUnixのコマンド','1.05':'リポジトリとパッケージ管理','1.06':'ディスクとファイルシステムの構築','1.07':'オープンソースの文化',
+  '1.08':'シェルおよびスクリプト','1.09':'ネットワークの構成と利用','1.10':'システム管理','1.11':'重要なシステムサービス','1.12':'セキュリティ','1.13':'仮想化とクラウド環境の基礎'};
+const topicOf=o=>o.slice(0,4), examOf=o=>+o.split('.')[1]<=7?'101':'102';
+QUIZ.forEach(x=>{ x.r=examOf(x.o); x.t=topicOf(x.o); });
 const qstats=store.get('lxdrill.quiz.v1',{});
 const quiz={cur:null,answered:false,lastIds:[],sOk:0,sN:0,choices:[],range:store.get('lxdrill.qrange','all')};
+$('#qrange').innerHTML='<option value="all">すべて</option><option value="101">101 試験</option><option value="102">102 試験</option>'+
+  Object.entries(TOPICS).map(([k,v])=>`<option value="${k}">${k} ${esc(v)}</option>`).join('');
+if(!$(`#qrange option[value="${quiz.range}"]`)) quiz.range='all';
 $('#qrange').value=quiz.range;
-$('#qrange').addEventListener('change',e=>{ quiz.range=e.target.value; store.set('lxdrill.qrange',quiz.range); quiz.next(); });
+$('#qrange').addEventListener('change',e=>{ quiz.range=e.target.value; store.set('lxdrill.qrange',quiz.range); quiz.lastIds=[]; quiz.next(); });
 quiz.next=function(){
-  const all=QUIZ.filter(x=>quiz.range==='all'||x.r===quiz.range);
+  const all=QUIZ.filter(x=>quiz.range==='all'||x.r===quiz.range||x.t===quiz.range);
   const pool=all.filter(x=>!quiz.lastIds.includes(x.id));
   const w=pool.map(x=>{ const s=qstats[x.id]; if(!s||!s.n) return 2; return 0.5+4*(1-s.ok/s.n); });
   let r=Math.random()*w.reduce((a,b)=>a+b,0), item=pool[pool.length-1];
@@ -985,7 +918,7 @@ quiz.next=function(){
   quiz.lastIds.push(item.id); if(quiz.lastIds.length>Math.min(12,all.length-4)) quiz.lastIds.shift();
   quiz.cur=item; quiz.answered=false; quiz.choices=shuffle([item.a,...item.w]);
   const isCmd=item.cat==='cmd';
-  $('#qcat').textContent=`${item.r} · ${QCAT[item.cat]}`; $('#qq').innerHTML=item.q;
+  $('#qcat').textContent=`${item.r} · ${item.o} ${LX_OBJ[item.o][0]} · ${QCAT[item.cat]}`; $('#qq').innerHTML=item.q;
   $('#qchoices').innerHTML=quiz.choices.map((c,i)=>`<button class="choice" data-i="${i}"><span class="k">${i+1}</span><span class="ct${isCmd?' cmd':''}">${esc(c)}</span></button>`).join('');
   $('#qres').hidden=true; $('#qnext').hidden=true;
 };
@@ -1009,11 +942,11 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&quiz.answered){ e.preventDefault(); quiz.next(); }
 });
 function renderQStats(){
-  const rows=['101','102'].flatMap(rg=>Object.keys(QCAT).map(cat=>{ const items=QUIZ.filter(x=>x.cat===cat&&x.r===rg); if(!items.length) return '';
+  const rows=Object.entries(LX_OBJ).map(([o,[name,wt]])=>{ const items=QUIZ.filter(x=>x.o===o);
     let n=0,ok=0; items.forEach(x=>{ const s=qstats[x.id]; if(s){ n+=s.n; ok+=s.ok; } });
     const p=n?Math.round(100*ok/n):null;
-    return `<tr><td>${rg}</td><td>${esc(QCAT[cat])}</td><td class="n">${items.length}</td><td class="n">${n}</td><td class="n">${p==null?'—':`<span class="bar${p<60?' low':''}"><i style="width:${p}%"></i></span>${p}%`}</td></tr>`; })).join('');
-  $('#qtable').innerHTML=`<thead><tr><th>範囲</th><th>種類</th><th>問題数</th><th>回答数</th><th>正解率</th></tr></thead><tbody>${rows}</tbody>`;
+    return `<tr><td>${examOf(o)}</td><td>${o} ${esc(name)}</td><td class="n">${wt}</td><td class="n">${items.length}</td><td class="n">${n}</td><td class="n">${p==null?'—':`<span class="bar${p<60?' low':''}"><i style="width:${p}%"></i></span>${p}%`}</td></tr>`; }).join('');
+  $('#qtable').innerHTML=`<thead><tr><th>試験</th><th>小項目</th><th>重要度</th><th>問題数</th><th>回答数</th><th>正解率</th></tr></thead><tbody>${rows}</tbody>`;
 }
 armReset($('#qresetStats'),()=>{ Object.keys(qstats).forEach(k=>delete qstats[k]); store.set('lxdrill.quiz.v1',qstats); renderQStats(); });
 
