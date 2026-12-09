@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="AWS 認定ソリューションアーキテクト – アソシエイト（SAA）の範囲を、模擬の AWS 環境で手を動かして学ぶドリルです。画面の操作と AWS CLI の両方で VPC や ALB、RDS を組み、通信が届くか、AZ が止まっても動くかを確かめます。">
+<style>:root{color-scheme:light}body{margin:0;padding:0}[hidden]{display:none!important}</style>
+<title>AWS SAA 設計ドリル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 方眼紙に構成図を描くような画面。左にステージ、中央に依頼票と通信の調査、右に構成図と操作 */
+:root{
+  --bg:#edf1ef; --paper:#fbfdfc; --ink:#17201d; --muted:#5d6b66; --line:#d3dcd8; --grid:#e3e9e6;
+  --acc:#0d7268; --acc-soft:#d5efeb; --on-acc:#fff; --ok:#2c7a47; --ok-soft:#e0f1e5; --ng:#b03d28; --ng-soft:#f9e1da; --warn:#8a6100; --warn-soft:#fbf0d4;
+  --pub:#1d6fb8; --pub-soft:#e1eefa; --priv:#5b6b2c; --priv-soft:#eef2dd; --down:#9aa3a0;
+  --term-bg:#0f1715; --term-bar:#18221f; --term-edge:#26332f; --term-fg:#dbe6e2; --term-dim:#8c9c97; --term-prompt:#5fd3c2; --term-err:#ff8d78; --term-ok:#8fe0a5; --term-note:#9ad0ff;
+  --f-ui:"IBM Plex Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111816; --paper:#18211e; --ink:#e3ece8; --muted:#9aaba5; --line:#2e3b37; --grid:#1d2724;
+  --acc:#4fc7b8; --acc-soft:#173a35; --on-acc:#06201c; --ok:#63c287; --ok-soft:#173222; --ng:#f2846d; --ng-soft:#3d1d16; --warn:#e5b54b; --warn-soft:#33290f;
+  --pub:#7db7ee; --pub-soft:#16283a; --priv:#b7c97a; --priv-soft:#252b16; --down:#59625f;
+  color-scheme:dark; } }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.65}
+code,.mono{font-family:var(--f-mono)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 8px;min-width:0}
+.wrap{max-width:1440px;margin:0 auto;padding-block:18px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;margin-bottom:12px}
+.eyebrow{margin:0;font-size:12px;color:var(--muted);letter-spacing:.06em}
+h1{margin:2px 0 0;font-size:25px;letter-spacing:.02em}
+h1 small{font-family:var(--f-mono);font-size:14px;font-weight:500;color:var(--acc);margin-left:10px}
+.overall{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.overall b{color:var(--ink);font-size:15px}
+.modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.modes button{border:1px solid transparent;border-bottom:0;background:none;padding:7px 14px;border-radius:8px 8px 0 0;font-weight:500;color:var(--muted);margin-bottom:-1px}
+.modes button[aria-selected="true"]{background:var(--paper);border-color:var(--line);color:var(--ink);font-weight:700}
+.modes button .n{font-family:var(--f-mono);font-size:11px;margin-left:6px;color:var(--acc)}
+
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.ladder{position:sticky;top:12px;display:flex;flex-direction:column;gap:3px;padding:10px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.ladder .ph{margin:8px 6px 2px;font-size:11px;color:var(--muted);letter-spacing:.1em}
+.ladder .ph:first-child{margin-top:0}
+.lstage{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:8px;padding:5px 6px;background:none;border:1px solid transparent;border-radius:7px;text-align:left}
+.lstage:hover{border-color:var(--line)}
+.lstage[aria-current="true"]{background:var(--acc-soft);border-color:var(--acc)}
+.lstage .no{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);font-family:var(--f-mono);font-size:12px;font-weight:600;background:var(--paper)}
+.lstage.clear .no{background:var(--ok);border-color:var(--ok);color:#fff}
+.lstage .nm{font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
+.lstage .bar{grid-column:2;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.lstage .bar i{display:block;height:100%;background:var(--acc)}
+.lstage.clear .bar i{background:var(--ok)}
+
+.stagehead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding:12px 16px;background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+.stagehead .ph{font-size:12px;color:var(--acc);font-weight:700;letter-spacing:.08em}
+.stagehead h2{margin:2px 0 2px;font-size:19px}
+.stagehead p{margin:0;color:var(--muted);font-size:13px;max-width:64ch}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps button{min-width:32px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-family:var(--f-mono);font-size:12px}
+.steps button[aria-current="true"]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc-soft)}
+.steps button.o{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.steps button.x{background:var(--ng-soft);border-color:var(--ng);color:var(--ng)}
+
+.desk{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.panel > h3{margin:0 0 8px;font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel > h3 .sub{font-weight:400;font-size:12px;color:var(--muted)}
+
+/* 依頼票 */
+.ticket{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;box-shadow:0 1px 0 var(--line),0 8px 20px -14px rgba(10,40,35,.35);display:flex;flex-direction:column;gap:11px;min-width:0}
+.ticket::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 3px 3px 0;background:var(--acc)}
+.ticket.trouble::before{background:var(--ng)} .ticket.quizt::before{background:var(--muted)}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.08em;padding:1px 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc)}
+.trouble .tag{background:var(--ng-soft);color:var(--ng)} .quizt .tag{background:var(--line);color:var(--ink)}
+.tno{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.state{margin-left:auto;font-size:12px;font-weight:700} .state.o{color:var(--ok)} .state.x{color:var(--ng)}
+.ticket h3{margin:0;font-size:16.5px;line-height:1.45}
+.tbody{margin:0;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+.tbody code,.explain code,.hint code,.result code,.sheet code{font-size:12.5px;background:var(--acc-soft);padding:0 5px;border-radius:3px;overflow-wrap:anywhere}
+.hint{font-size:13px;border:1px dashed var(--warn);border-radius:8px;padding:8px 11px;overflow-wrap:anywhere}
+.hint b{color:var(--warn)}
+.tactions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:5px 12px;font-size:13px}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:700}
+.btn.small{padding:2px 8px;font-size:12px}
+.result{border-radius:8px;padding:10px 13px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.result.good{background:var(--ok-soft)} .result.bad{background:var(--ng-soft)} .result.info{background:var(--acc-soft)}
+.result .verdict{font-weight:700}
+.result.good .verdict{color:var(--ok)} .result.bad .verdict{color:var(--ng)}
+.explain{font-size:13px;line-height:1.7}
+.answer{display:flex;flex-direction:column;gap:6px}
+.answer .cmd{display:flex;gap:8px;align-items:flex-start}
+.answer pre{flex:1;margin:0;font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--term-bg);color:var(--term-fg);padding:6px 9px;border-radius:6px}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:9px 12px;line-height:1.5}
+.choice:hover:not(:disabled){border-color:var(--acc)}
+.choice:disabled{cursor:default}
+.choice .k{flex:none;font-family:var(--f-mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;width:1.6em;text-align:center;height:1.6em}
+.choice .ct{min-width:0;overflow-wrap:anywhere}
+.choice.correct{border-color:var(--ok);background:var(--ok-soft)} .choice.wrong{border-color:var(--ng);background:var(--ng-soft)} .choice.dim{opacity:.55}
+
+/* 通信を調べる */
+.tracef{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;font-size:13px}
+.tracef label{color:var(--muted);font-size:12px}
+.tracef .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tlines{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12.5px;line-height:1.55}
+.tlines li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;overflow-wrap:anywhere}
+.tlines .m{font-weight:700;text-align:center}
+.tlines .ok .m{color:var(--ok)} .tlines .ng .m{color:var(--ng)} .tlines .info .m{color:var(--muted)}
+.tlines .ng{color:var(--ng)} .tlines .hintl{grid-column:2;color:var(--warn);font-size:12px}
+.tlines .final{font-weight:700}
+
+/* 構成図 */
+.azbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.azbtn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:1px 10px;font-family:var(--f-mono);font-size:12px}
+.azbtn.down{background:var(--ng-soft);border-color:var(--ng);color:var(--ng);font-weight:600}
+.diagram{display:flex;flex-direction:column;gap:10px;margin-top:8px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px;padding:8px;border-radius:8px}
+.vpc{border:2px solid var(--acc);border-radius:10px;background:color-mix(in srgb,var(--paper) 88%,transparent);padding:8px}
+.vpc-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:12.5px;margin-bottom:6px}
+.vpc-h b{font-size:13.5px}
+.badge{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--paper);white-space:nowrap}
+.badge.igw{border-color:var(--pub);color:var(--pub)} .badge.warn{border-color:var(--warn);color:var(--warn)} .badge.bad{border-color:var(--ng);color:var(--ng)}
+.azs{display:grid;gap:8px}
+.az{border:1px dashed var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.az.down{background:repeating-linear-gradient(45deg,var(--ng-soft),var(--ng-soft) 6px,transparent 6px,transparent 12px);border-color:var(--ng)}
+.az-h{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between}
+.az.down .az-h{color:var(--ng);font-weight:600}
+.subnet{border-radius:7px;padding:6px 8px;border:1px solid var(--line);background:var(--paper);font-size:12px;min-width:0}
+.subnet.pub{border-color:var(--pub);background:var(--pub-soft)} .subnet.priv{border-color:var(--priv);background:var(--priv-soft)}
+.sn-h{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.sn-h b{font-size:12.5px} .sn-h .kind{margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.06em}
+.pub .kind{color:var(--pub)} .priv .kind{color:var(--priv)}
+.sn-rt,.sn-acl{font-family:var(--f-mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.sn-rt .bh{color:var(--ng)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:11px;border-radius:4px;padding:1px 6px;background:var(--paper);border:1px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip.ec2{border-color:#c47a12} .chip.nat{border-color:var(--pub)} .chip.lb{border-color:#7a4fc4} .chip.db{border-color:#2c6fb8} .chip.ep{border-color:var(--acc)} .chip.dead{opacity:.5;text-decoration:line-through}
+.others{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.box{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 8px;font-size:12px;min-width:0;overflow-wrap:anywhere}
+.box b{font-size:12px} .box .k{color:var(--muted);font-size:11px}
+.sglist{margin:6px 0 0;padding:0;list-style:none;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.sglist li{overflow-wrap:anywhere} .sglist code{font-size:11px}
+details.more > summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+
+/* 端末と画面の操作 */
+.tabs{display:flex;gap:4px}
+.tabs button{border:1px solid var(--line);background:var(--paper);border-radius:7px 7px 0 0;padding:5px 14px;font-size:13px;border-bottom:0;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--term-bar);color:var(--term-fg);border-color:var(--term-edge);font-weight:600}
+.tabs button.gui[aria-selected="true"]{background:var(--paper);color:var(--ink);border-color:var(--line)}
+.term{background:var(--term-bg);color:var(--term-fg);border:1px solid var(--term-edge);border-radius:0 10px 10px 10px;overflow:hidden}
+.t-scroll{height:clamp(280px,46vh,520px);overflow-y:auto;padding:10px 12px;font-family:var(--f-mono);font-size:13px;line-height:1.45;cursor:text}
+.t-out{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.t-out .err{color:var(--term-err)} .t-out .ok{color:var(--term-ok)} .t-out .note{color:var(--term-note)} .t-out .dim{color:var(--term-dim)} .t-out .pr{color:var(--term-prompt)}
+.t-in{display:flex;flex-wrap:wrap;align-items:baseline}
+.t-pr{white-space:pre;color:var(--term-prompt)}
+.t-inp{flex:1 1 10ch;min-width:10ch;background:transparent;border:0;outline:0;color:var(--term-fg);font:inherit;padding:0;caret-color:var(--term-prompt);border-radius:0}
+.t-inp:focus-visible{outline:0}
+@media (pointer:coarse){ .t-inp{font-size:16px} }
+.keybar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.keybar button{font-family:var(--f-mono);font-size:12px;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:3px 9px}
+.keyhelp{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.keyhelp kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 4px;background:var(--paper)}
+.gui{background:var(--paper);border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.gui select.op{width:100%}
+.fields{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:7px 10px;align-items:start;font-size:13px}
+.fields > span{color:var(--muted);padding-top:4px;font-size:12.5px}
+.fields .multi{display:flex;flex-direction:column;gap:2px;max-height:140px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.fields .multi label{display:flex;gap:6px;align-items:baseline;font-size:12.5px}
+.fields textarea{width:100%;min-height:150px;font-family:var(--f-mono);font-size:12px}
+.fields .inl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.preview{margin:0;font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--term-bg);color:var(--term-fg);padding:8px 10px;border-radius:6px}
+.gout{margin:0;font-family:var(--f-mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.gout .err{color:var(--ng)}
+.note{font-size:12px;color:var(--muted);margin:0}
+
+/* ポリシー演習 */
+.pdesk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.editor{width:100%;min-height:300px;font-family:var(--f-mono);font-size:12.5px;line-height:1.5;tab-size:2;resize:vertical}
+.fixed pre{margin:4px 0 0;font-family:var(--f-mono);font-size:11.5px;white-space:pre-wrap;background:var(--grid);padding:6px 8px;border-radius:6px;max-height:180px;overflow:auto}
+table.tests{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tests th,table.tests td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;vertical-align:top}
+table.tests th{font-size:11.5px;color:var(--muted);font-weight:500}
+.dec{font-family:var(--f-mono);font-weight:600}
+.dec.Allow{color:var(--ok)} .dec.Deny{color:var(--ng)}
+tr.pass td:first-child{box-shadow:inset 3px 0 var(--ok)} tr.fail td:first-child{box-shadow:inset 3px 0 var(--ng)}
+.why{font-size:11.5px;color:var(--muted);margin-top:3px}
+.why div{overflow-wrap:anywhere}
+
+/* 四択と早見表 */
+.qwrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.filters button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 12px;font-size:12.5px}
+.filters button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.qstat{font-size:12.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+.sheetwrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
+.sheet h3{margin:0 0 8px;font-size:14px}
+.sheet table{width:100%;border-collapse:collapse;font-size:12.5px}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.sheet th{font-size:11.5px;color:var(--muted);font-weight:500}
+.sheet td:first-child{font-weight:600;white-space:nowrap}
+.foot{margin-top:28px;font-size:12px;color:var(--muted)}
+.foot a{color:inherit}
+
+@media (max-width:1180px){ .desk,.pdesk{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:820px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .ladder{position:static;flex-direction:row;overflow-x:auto;padding:8px}
+  .ladder .ph{display:none}
+  .lstage{grid-template-columns:26px;min-width:42px;justify-items:center}
+  .lstage .nm{display:none} .lstage .bar{grid-column:1;width:26px}
+  .overall{text-align:left}
+  .sheetwrap{grid-template-columns:minmax(0,1fr)}
+  .fields{grid-template-columns:minmax(0,1fr)} .fields > span{padding-top:0}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">AWS 認定ソリューションアーキテクト – アソシエイトの範囲を、模擬の AWS 環境で</p>
+      <h1>AWS SAA 設計ドリル<small>aws ec2 …</small></h1>
+    </div>
+    <div class="overall" id="overall"></div>
+  </header>
+  <nav class="modes" role="tablist" aria-label="学習の形式">
+    <button role="tab" data-mode="build">構築演習<span class="n" id="n-build"></span></button>
+    <button role="tab" data-mode="policy">ポリシー演習<span class="n" id="n-policy"></span></button>
+    <button role="tab" data-mode="quiz">四択<span class="n" id="n-quiz"></span></button>
+    <button role="tab" data-mode="sheet">早見表</button>
+  </nav>
+
+  <!-- 構築演習 -->
+  <section id="v-build" hidden>
+    <div class="layout">
+      <nav class="ladder" id="ladder" aria-label="ステージ"></nav>
+      <main>
+        <section class="stagehead" id="stagehead"></section>
+        <div class="desk">
+          <div class="col">
+            <article class="ticket" id="ticket"></article>
+            <section class="panel" id="tracePanel" aria-label="通信を調べる">
+              <h3>通信を調べる <span class="sub">端末の trace コマンドと同じ</span></h3>
+              <div class="tracef">
+                <label for="trSrc">送信元</label>
+                <div class="row2"><select id="trSrc"></select><input id="trIp" placeholder="送信元 IP（省略可）" size="15" aria-label="インターネット側の送信元 IP" hidden></div>
+                <label for="trDst">宛先</label>
+                <select id="trDst"></select>
+                <label for="trPort">ポート</label>
+                <div class="row2"><input id="trPort" inputmode="numeric" size="6" placeholder="自動"><select id="trAct" aria-label="S3 の操作" hidden>
+                  <option>s3:GetObject</option><option>s3:PutObject</option><option>s3:ListBucket</option><option>s3:DeleteObject</option></select>
+                  <button class="btn primary" id="trGo">調べる</button></div>
+              </div>
+              <ul class="tlines" id="trOut"></ul>
+            </section>
+          </div>
+          <div class="col">
+            <section class="panel" aria-label="構成図">
+              <h3>構成図 <span class="sub">AZ 障害：押すとその AZ を止める／戻す</span></h3>
+              <div class="azbar" id="azbar"></div>
+              <div class="diagram" id="diagram"></div>
+            </section>
+            <div>
+              <div class="tabs" role="tablist" aria-label="操作の方法">
+                <button role="tab" id="tabTerm" aria-selected="true">端末（AWS CLI）</button>
+                <button role="tab" id="tabGui" class="gui" aria-selected="false">画面で操作</button>
+              </div>
+              <div id="termBox">
+                <div class="term" id="term">
+                  <div class="t-scroll"><pre class="t-out"></pre><div class="t-in"><span class="t-pr">[admin@ap-northeast-1 ~]$ </span><input class="t-inp" aria-label="コマンド入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>
+                </div>
+                <div class="keybar" id="keybar"><button data-k="tab">Tab</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="--">--</button><button data-k="'">'</button><button data-k="c">Ctrl+C</button></div>
+                <p class="keyhelp"><kbd>Tab</kbd> 補完（2 回で候補一覧）　<kbd>↑</kbd><kbd>↓</kbd> 履歴　<kbd>Ctrl+L</kbd> 画面を消す　<code>help</code> 使えるコマンド</p>
+              </div>
+              <div id="guiBox" class="gui" hidden>
+                <select class="op" id="gOp" aria-label="操作"></select>
+                <div class="fields" id="gFields"></div>
+                <div><p class="note">組み立てたコマンド（実行すると端末にも同じものが残ります）</p><pre class="preview" id="gPrev"></pre></div>
+                <div class="tactions"><button class="btn primary" id="gRun">実行</button><button class="btn" id="gToTerm">端末に入れて自分で直す</button></div>
+                <pre class="gout" id="gOut" hidden></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ポリシー演習 -->
+  <section id="v-policy" hidden>
+    <div class="layout">
+      <nav class="ladder" id="pladder" aria-label="ポリシー演習"></nav>
+      <main class="pdesk">
+        <div class="col"><article class="ticket" id="pticket"></article><section class="panel fixed" id="pfixed"></section></div>
+        <div class="col">
+          <section class="panel">
+            <h3 id="pedTitle">ポリシー</h3>
+            <textarea class="editor" id="ped" spellcheck="false" aria-labelledby="pedTitle"></textarea>
+            <div class="tactions" style="margin-top:8px"><button class="btn primary" id="pRun">判定する</button><button class="btn" id="pFmt">JSON を整える</button><button class="btn" id="pAns">模範解答</button><button class="btn" id="pReset">最初の状態に戻す</button></div>
+          </section>
+          <section class="panel" id="presult"></section>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- 四択 -->
+  <section id="v-quiz" hidden>
+    <div class="qwrap">
+      <div class="filters" id="qfilters"></div>
+      <article class="ticket quizt" id="qcard"></article>
+    </div>
+  </section>
+
+  <!-- 早見表 -->
+  <section id="v-sheet" hidden>
+    <div class="sheetwrap" id="sheets"></div>
+  </section>
+
+  <p class="foot">ブラウザの中だけで動く模擬環境で、実際の AWS には接続しません。AWS CLI の出力やエラー文は実物に近づけた近似で、ID は打ちやすいよう実物より短くしています。記録はこのブラウザにだけ保存されます。<button class="btn small" id="resetAll" style="margin-left:6px">記録を消す</button></p>
+</div>
+
+<script src="engine.js"></script>
+<script src="content.js"></script>
+<script>
+"use strict";
+/* ================= 保存 ================= */
+const KEY='saa-drill-v1';
+const store={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const S=Object.assign({mode:'build',si:0,step:0,res:{},build:null,hist:[],pol:{i:0,res:{},drafts:{}},quiz:{dom:'all',res:{},order:null,pos:0}},store.get(KEY,{}));
+const save=()=>store.set(KEY,S);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const shuffle=a=>{ a=[...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+/* ================= 世界の管理 =================
+   B = {si, upto, w, traces}：ステージ si の、課題 0..upto-1 を終えた状態 */
+function applySolve(w,step){
+  const cmds=[];
+  const run=c=>{ const r=SAA.runCli(w,c); if(r.err) throw new Error(c+'\n'+r.err); cmds.push(c); return r.out?JSON.parse(r.out):{}; };
+  step.solve(w,run,Q(w)); return cmds;
+}
+function makeWorld(si,upto){
+  const w=SAA.newWorld(); STAGES[si].setup(w);
+  for(let k=0;k<upto;k++){ const st=STAGES[si].steps[k]; if(st.solve) applySolve(w,st); }
+  w.down=[]; return w;
+}
+function enterStep(si,k,{rebuild=false}={}){
+  let B=S.build;
+  if(rebuild||!B||B.si!==si||k<B.upto){ B={si,upto:k,w:makeWorld(si,k),traces:[]}; }
+  else if(k>B.upto){
+    const w=SAA.clone(B.w); let ok=true;
+    try{ for(let j=B.upto;j<k;j++){ const st=STAGES[si].steps[j]; if(st.solve) applySolve(w,st); } }catch(e){ ok=false; }
+    B=ok?{...B,upto:k,w}:{si,upto:k,w:makeWorld(si,k),traces:[]};
+  }
+  S.build=B; S.si=si; S.step=k; save();
+}
+const W=()=>S.build.w;
+const rkey=(si,k)=>`${si}-${k}`;
+const ctx=()=>({traces:S.build.traces});
+
+/* ================= 進み具合 ================= */
+const totalSteps=STAGES.reduce((n,s)=>n+s.steps.length,0);
+const doneSteps=()=>Object.values(S.res).filter(r=>r.done).length;
+function renderOverall(){
+  const pd=Object.values(S.pol.res).filter(r=>r.done).length, qd=Object.values(S.quiz.res).filter(r=>r.last).length;
+  $('#overall').innerHTML=`構築 <b>${doneSteps()}</b>/${totalSteps}　ポリシー <b>${pd}</b>/${POLICIES.length}　四択 正解 <b>${qd}</b>/${QUIZ.length}`;
+  $('#n-build').textContent=`${doneSteps()}/${totalSteps}`; $('#n-policy').textContent=`${pd}/${POLICIES.length}`; $('#n-quiz').textContent=`${qd}/${QUIZ.length}`;
+}
+
+/* ================= 画面の切り替え ================= */
+function setMode(m){
+  S.mode=m; save();
+  for(const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-selected',String(b.dataset.mode===m));
+  for(const id of ['build','policy','quiz','sheet']) $('#v-'+id).hidden=id!==m;
+  if(m==='build') renderBuild(); if(m==='policy') renderPolicy(); if(m==='quiz') renderQuiz(); if(m==='sheet') renderSheets();
+  renderOverall();
+}
+for(const b of document.querySelectorAll('.modes button')) b.onclick=()=>setMode(b.dataset.mode);
+
+/* ================= 構築演習 ================= */
+function renderBuild(){ renderLadder(); renderStageHead(); renderTicket(); renderDiagram(); renderTraceForm(); renderGui(); }
+function renderLadder(){
+  let h='', ph='';
+  STAGES.forEach((s,i)=>{
+    if(s.phase!==ph){ ph=s.phase; h+=`<p class="ph">${esc(ph)}</p>`; }
+    const d=s.steps.filter((_,k)=>S.res[rkey(i,k)]?.done).length, all=s.steps.length;
+    h+=`<button class="lstage${d===all?' clear':''}" data-si="${i}" aria-current="${i===S.si}"><span class="no">${i+1}</span><span class="nm">${esc(s.name)}</span><span class="bar"><i style="width:${d/all*100}%"></i></span></button>`;
+  });
+  $('#ladder').innerHTML=h;
+  for(const b of $('#ladder').querySelectorAll('.lstage')) b.onclick=()=>{ const si=+b.dataset.si; if(si===S.si) return; const first=STAGES[si].steps.findIndex((_,k)=>!S.res[rkey(si,k)]?.done); goTo(si,first<0?0:first); };
+}
+function goTo(si,k,opt){ enterStep(si,k,opt); $('#trOut').innerHTML=''; renderBuild(); renderOverall(); }
+function renderStageHead(){
+  const s=STAGES[S.si];
+  $('#stagehead').innerHTML=`<div><div class="ph">STAGE ${S.si+1}・${esc(s.phase)}</div><h2>${esc(s.name)}</h2><p>${esc(s.goal)}</p></div>
+    <div class="steps">${s.steps.map((st,k)=>{ const r=S.res[rkey(S.si,k)]; const c=r?.done?(st.kind==='quiz'&&!r.first?'x':'o'):'';
+      return `<button class="${c}" data-k="${k}" aria-current="${k===S.step}" title="${esc(st.title||'確認')}">${k+1}</button>`; }).join('')}</div>`;
+  for(const b of $('#stagehead').querySelectorAll('.steps button')) b.onclick=()=>goTo(S.si,+b.dataset.k);
+}
+let shown={};   // 課題ごとの、いま開いているヒントや結果
+function renderTicket(){
+  const st=STAGES[S.si].steps[S.step], key=rkey(S.si,S.step), r=S.res[key], el=$('#ticket');
+  const n=STAGES[S.si].steps.length, isLast=S.step===n-1;
+  const next=isLast?(S.si<STAGES.length-1?`<button class="btn primary" id="tNext">次のステージへ</button>`:''):`<button class="btn primary" id="tNext">次の課題へ</button>`;
+  el.className='ticket'+(st.kind==='trouble'?' trouble':st.kind==='quiz'?' quizt':'');
+  const head=`<div class="thead"><span class="tag">${{task:'依頼',trouble:'障害対応',quiz:'確認'}[st.kind]}</span><span class="tno">${S.step+1} / ${n}</span>${r?.done?(st.kind==='quiz'&&!r.first?'<span class="state x">不正解のあと解答済み</span>':'<span class="state o">クリア</span>'):''}</div>`;
+  if(st.kind==='quiz'){
+    const order=shown.qorder?.key===key?shown.qorder.list:(shown.qorder={key,list:shuffle([st.a,...st.w])}).list;
+    const ans=r?.done?(shown.qpick?.key===key?shown.qpick.v:st.a):null;
+    el.innerHTML=`${head}<h3>${esc(st.q)}</h3><div class="choices">${order.map((c,i)=>`<button class="choice${ans!=null?(c===st.a?' correct':c===ans?' wrong':' dim'):''}" data-c="${esc(c)}"${ans!=null?' disabled':''}><span class="k">${'ABCD'[i]}</span><span class="ct">${esc(c)}</span></button>`).join('')}</div>
+      ${ans!=null?`<div class="result ${ans===st.a?'good':'bad'}"><div class="verdict">${ans===st.a?'正解':'不正解'}</div><div class="explain">${esc(st.ex)}</div></div><div class="tactions">${next}</div>`:''}`;
+    for(const b of el.querySelectorAll('.choice:not(:disabled)')) b.onclick=()=>{
+      const v=b.dataset.c; shown.qpick={key,v}; S.res[key]={done:true,first:v===st.a}; bumpUpto(); save(); renderTicket(); renderStageHead(); renderLadder(); renderOverall(); };
+  }else{
+    const res=shown.result?.key===key?shown.result:null;
+    el.innerHTML=`${head}<h3>${esc(st.title)}</h3><p class="tbody">${st.body}</p>
+      <div class="tactions"><button class="btn primary" id="tJudge">判定する</button><button class="btn" id="tHint">ヒント</button><button class="btn" id="tAns">模範解答</button><button class="btn" id="tRedo" title="この課題を始めたときの状態に戻す">やり直す</button></div>
+      <div class="hint" id="tHintBox"${shown.hint===key?'':' hidden'}><b>ヒント</b>　${st.hint}</div>
+      <div id="tAnsBox"></div>
+      ${res?`<div class="result ${res.ok?'good':'bad'}"><div class="verdict">${res.ok?'クリア':'まだです'}</div>${res.ok?`<div class="explain">${st.explain}</div>`:`<div>${esc(res.msg)}</div>`}</div>`:''}
+      ${r?.done?`<div class="tactions">${next}</div>`:''}`;
+    $('#tJudge').onclick=()=>judge(true);
+    $('#tHint').onclick=()=>{ shown.hint=shown.hint===key?null:key; $('#tHintBox').hidden=shown.hint!==key; };
+    $('#tAns').onclick=showAnswer;
+    $('#tRedo').onclick=()=>{ shown.result=null; goTo(S.si,S.step,{rebuild:true}); termNote('（この課題を始めたときの状態に戻しました）'); };
+  }
+  const nb=$('#tNext'); if(nb) nb.onclick=()=>{ if(isLast) goTo(S.si+1,0); else goTo(S.si,S.step+1); };
+}
+function bumpUpto(){ if(S.build.upto<=S.step) S.build.upto=S.step+1; }
+function judge(explicit){
+  const st=STAGES[S.si].steps[S.step], key=rkey(S.si,S.step);
+  if(st.kind==='quiz') return;
+  let r; try{ r=st.goal(W(),ctx()); }catch(e){ r='判定中にエラーが起きました：'+e.message; console.error(e); }
+  const ok=r===true;
+  if(!ok&&!explicit) return;
+  if(ok&&!S.res[key]?.done){ S.res[key]={done:true,first:true}; bumpUpto(); }
+  if(ok) bumpUpto();
+  shown.result={key,ok,msg:ok?'':r}; save();
+  renderTicket(); renderStageHead(); renderLadder(); renderOverall();
+}
+function showAnswer(){
+  const st=STAGES[S.si].steps[S.step], box=$('#tAnsBox');
+  if(box.innerHTML){ box.innerHTML=''; return; }
+  let cmds, note='';
+  try{ cmds=applySolve(SAA.clone(W()),st); }
+  catch(e){ try{ cmds=applySolve(makeWorld(S.si,S.step),st); note='（いまの状態ではそのまま実行できないため、この課題を始めたときの状態での例です。ID が違う場合は読み替えてください）'; }catch(e2){ cmds=[]; note='模範解答を作れませんでした。'; } }
+  if(!cmds.length&&!note) note=st.hint;
+  box.innerHTML=`<div class="answer"><div class="note">模範解答${note?' '+note:''}</div>${cmds.map((c,i)=>`<div class="cmd"><pre>${esc(c)}</pre><button class="btn small" data-i="${i}">端末に入れる</button></div>`).join('')}</div>`;
+  for(const b of box.querySelectorAll('button')) b.onclick=()=>{ setTab('term'); inp.value=cmds[+b.dataset.i]; inp.focus(); };
+}
+
+/* ================= 構成図 ================= */
+const subName=(w,id)=>SAA.find(w.subnets,id)?.name||id;
+const vpcName=(w,id)=>SAA.find(w.vpcs,id)?.name||id;
+function tgtName(w,r){
+  if(r.type==='vpce') return `${r.svc} → ${r.target}`;
+  const x=[w.igws,w.nats,w.pcxs].map(a=>SAA.find(a,r.target)).find(Boolean);
+  return x?.name||r.target;
+}
+function renderDiagram(){
+  const w=W();
+  const azs=[...new Set(w.subnets.map(s=>s.az))].sort();
+  $('#azbar').innerHTML=azs.map(az=>`<button class="azbtn${w.down.includes(az)?' down':''}" data-az="${az}" aria-pressed="${w.down.includes(az)}">${az.slice(-2)} ${w.down.includes(az)?'停止中':'正常'}</button>`).join('')+(w.down.length?'<span>障害中の AZ は、trace や判定の結果に反映されます</span>':'');
+  for(const b of $('#azbar').querySelectorAll('.azbtn')) b.onclick=()=>{ const az=b.dataset.az; w.down=w.down.includes(az)?w.down.filter(x=>x!==az):[...w.down,az]; save(); renderDiagram(); termNote(`（${az} を${w.down.includes(az)?'障害で停止':'復旧'}しました）`); };
+  let h='';
+  for(const v of w.vpcs){
+    const igw=SAA.igwOfVpc(w,v.id), eps=w.endpoints.filter(e=>e.vpc===v.id), pcx=w.pcxs.filter(p=>p.req===v.id||p.acc===v.id);
+    const vazs=[...new Set(w.subnets.filter(s=>s.vpc===v.id).map(s=>s.az))].sort();
+    h+=`<div class="vpc"><div class="vpc-h"><b>VPC ${esc(v.name||'')}</b><code>${v.cidr}</code><span class="badge">${v.id}</span>
+      ${igw?`<span class="badge igw" title="${igw.id}">IGW ${esc(igw.name||igw.id)}</span>`:'<span class="badge">IGW なし</span>'}
+      ${v.dnsHostnames?'':'<span class="badge warn" title="enableDnsHostnames が無効">DNS ホスト名 無効</span>'}
+      ${eps.map(e=>`<span class="badge" title="${e.id}">${e.type==='Gateway'?'GW':'IF'} エンドポイント ${esc(e.svc)}</span>`).join('')}
+      ${pcx.map(p=>`<span class="badge${p.status==='active'?'':' warn'}" title="${p.id}">ピアリング ↔ ${esc(vpcName(w,p.req===v.id?p.acc:p.req))}（${p.status}）</span>`).join('')}</div>`;
+    h+=`<div class="azs" style="grid-template-columns:repeat(${Math.max(vazs.length,1)},minmax(0,1fr))">`;
+    for(const az of vazs){
+      const dn=w.down.includes(az);
+      h+=`<div class="az${dn?' down':''}"><div class="az-h"><span>${az}</span><span>${dn?'障害で停止中':''}</span></div>`;
+      for(const s of w.subnets.filter(x=>x.vpc===v.id&&x.az===az)){
+        const rt=SAA.rtOfSubnet(w,s.id), pub=rt.routes.some(r=>r.dest==='0.0.0.0/0'&&r.type==='igw'&&SAA.routeState(w,rt,r)==='active');
+        const acl=SAA.naclOfSubnet(w,s.id);
+        const routes=rt.routes.filter(r=>r.type!=='local').map(r=>{ const bh=SAA.routeState(w,rt,r)!=='active'; return `<span class="${bh?'bh':''}">${r.type==='vpce'?'S3/DDB の範囲':r.dest} → ${esc(tgtName(w,r))}${bh?'（blackhole）':''}</span>`; }).join('、');
+        const chips=[];
+        for(const i of w.instances.filter(i=>i.subnet===s.id&&i.state==='running')) chips.push(`<span class="chip ec2" title="${i.id} ${i.ip}${i.pub?' / '+i.pub:''}　SG: ${i.sgs.map(g=>SAA.find(w.sgs,g)?.name).join(', ')}${i.profile?'　ロール: '+i.profile:''}">EC2 ${esc(i.name||i.id)}${i.pub?' 🌐':''}</span>`);
+        for(const n of w.nats.filter(n=>n.subnet===s.id&&n.state!=='deleted')) chips.push(`<span class="chip nat" title="${n.id}">NAT ${esc(n.name||n.id)}</span>`);
+        for(const l of w.lbs) for(const nd of l.nodes.filter(x=>x.subnet===s.id)) chips.push(`<span class="chip lb" title="${l.scheme}">ALB ${esc(l.name)}</span>`);
+        for(const d of w.dbs){ if(d.subnet===s.id) chips.push(`<span class="chip db" title="${d.endpoint}">RDS ${esc(d.id)}${d.replicaOf?'（レプリカ）':d.multiAz?'（プライマリ）':''}</span>`);
+          if(d.standby?.subnet===s.id) chips.push(`<span class="chip db">RDS ${esc(d.id)}（スタンバイ）</span>`); }
+        for(const e of w.endpoints) for(const x of e.enis.filter(x=>x.subnet===s.id)) chips.push(`<span class="chip ep" title="${e.id}">エンドポイント ${esc(e.svc)}</span>`);
+        h+=`<div class="subnet ${pub?'pub':'priv'}" title="${s.id}"><div class="sn-h"><b>${esc(s.name||s.id)}</b><code>${s.cidr}</code><span class="kind">${pub?'パブリック':'プライベート'}</span></div>
+          <div class="sn-rt">${esc(rt.name||(rt.main?'メイン':rt.id))}${rt.main?'（メイン）':''}：${routes||'local のみ'}</div>
+          ${acl&&!acl.isDefault?`<div class="sn-acl">NACL ${esc(acl.name||acl.id)}</div>`:''}
+          ${chips.length?`<div class="chips">${chips.join('')}</div>`:''}</div>`;
+      }
+      h+='</div>';
+    }
+    h+='</div>';
+    const sgs=w.sgs.filter(g=>g.vpc===v.id&&g.name!=='default');
+    if(sgs.length) h+=`<details class="more" open><summary>セキュリティグループ（${esc(v.name||v.id)}）</summary><ul class="sglist">${sgs.map(g=>`<li><b>${esc(g.name)}</b> <span class="k">受信：</span>${g.ingress.length?g.ingress.map(r=>`<code>${r.proto==='-1'?'すべて':r.proto.toUpperCase()+' '+(r.from===r.to?r.from:r.from+'-'+r.to)} ← ${esc(r.cidr||SAA.find(w.sgs,r.sg)?.name||r.sg)}</code>`).join(' '):'なし'}</li>`).join('')}</ul></details>`;
+    h+='</div>';
+  }
+  const boxes=[];
+  for(const l of w.lbs){ const ls=w.listeners.filter(x=>x.lb===l.arn); boxes.push(`<div class="box"><b>ALB ${esc(l.name)}</b> <span class="k">${l.scheme}</span><br>${ls.map(x=>`${x.proto}:${x.port} → ${esc(w.tgs.find(t=>t.arn===x.tg)?.name)}`).join('<br>')||'<span class="k">リスナーなし</span>'}</div>`); }
+  for(const t of w.tgs){ const l=w.lbs.find(l=>w.listeners.some(x=>x.lb===l.arn&&x.tg===t.arn)); const hs=l?SAA.targetHealth(w,l,t):SAA.tgMembers(w,t).map(m=>({state:'unused'}));
+    boxes.push(`<div class="box"><b>ターゲットグループ ${esc(t.name)}</b> <span class="k">${t.proto}:${t.port}</span><br>${hs.length?['healthy','unhealthy','unused'].map(s=>{ const c=hs.filter(x=>x.state===s).length; return c?`${s} ${c}`:''; }).filter(Boolean).join('・'):'<span class="k">ターゲットなし</span>'}</div>`); }
+  for(const g of w.asgs) boxes.push(`<div class="box"><b>Auto Scaling ${esc(g.name)}</b><br><span class="k">最小 ${g.min}・希望 ${g.desired}・最大 ${g.max}</span><br>${g.subnets.map(id=>esc(subName(w,id))).join(', ')}</div>`);
+  for(const d of w.dbs) boxes.push(`<div class="box"><b>RDS ${esc(d.id)}</b> <span class="k">${d.engine}</span><br>${d.replicaOf?`${esc(d.replicaOf)} のリードレプリカ`:d.multiAz?'Multi-AZ':'Single-AZ'}${d.pending?'<br><span class="k">保留中の変更あり</span>':''}<br><span class="k">SG: ${d.sgs.map(g=>esc(SAA.find(w.sgs,g)?.name)).join(', ')}</span></div>`);
+  for(const b of w.buckets) boxes.push(`<div class="box"><b>S3 ${esc(b.name)}</b><br><span class="k">ポリシー ${b.policy?'あり':'なし'}・パブリックアクセスのブロック ${Object.values(b.bpa).every(Boolean)?'すべて有効':'一部無効'}${b.versioning?'・バージョニング '+b.versioning:''}</span></div>`);
+  for(const r of w.roles) boxes.push(`<div class="box"><b>IAM ロール ${esc(r.name)}</b><br><span class="k">${r.attached.map(a=>esc(a.split('/').pop())).join(', ')||'ポリシーなし'}</span>${w.profiles.filter(p=>p.roles.includes(r.name)).map(p=>`<br><span class="k">プロファイル ${esc(p.name)}</span>`).join('')}</div>`);
+  if(boxes.length) h+=`<div class="others">${boxes.join('')}</div>`;
+  $('#diagram').innerHTML=h;
+}
+
+/* ================= 通信を調べる ================= */
+function traceSpecs(w){
+  const live=w.instances.filter(i=>i.state==='running');
+  const nm=i=>i.name&&live.filter(x=>x.name===i.name).length===1?i.name:i.id;
+  const src=[['internet','インターネット'],...live.map(i=>[nm(i),`EC2 ${i.name||''} ${i.id}`])];
+  const dst=[['internet','インターネット（外のサーバー）'],...live.map(i=>[nm(i),`EC2 ${i.name||''} ${i.id}`]),...w.lbs.map(l=>[l.name,`ALB ${l.name}`]),...w.dbs.map(d=>[d.id,`RDS ${d.id}`]),
+    ...w.buckets.flatMap(b=>b.objects.map(o=>[`s3://${b.name}/${o}`,`S3 ${b.name}/${o}`])),...SAA.SVC_NAMES.map(s=>[s,`AWS サービス ${s}`])];
+  return {src,dst};
+}
+function renderTraceForm(){
+  const w=W(), {src,dst}=traceSpecs(w);
+  const keep=[$('#trSrc').value,$('#trDst').value];
+  $('#trSrc').innerHTML=src.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  $('#trDst').innerHTML=dst.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  if(src.some(x=>x[0]===keep[0])) $('#trSrc').value=keep[0]; else if(src.length>1) $('#trSrc').value=src[1][0];
+  if(dst.some(x=>x[0]===keep[1])) $('#trDst').value=keep[1];
+  syncTraceForm();
+}
+function syncTraceForm(){ $('#trIp').hidden=$('#trSrc').value!=='internet'; $('#trAct').hidden=!$('#trDst').value.startsWith('s3://'); }
+$('#trSrc').onchange=syncTraceForm; $('#trDst').onchange=syncTraceForm;
+$('#trGo').onclick=()=>{
+  let s=$('#trSrc').value; const ip=$('#trIp').value.trim(); if(s==='internet'&&ip) s='internet:'+ip;
+  const d=$('#trDst').value, p=$('#trPort').value.trim(), a=$('#trAct').hidden?'':$('#trAct').value;
+  exec(`trace ${s} ${d}${p?' '+p:''}${a&&a!=='s3:GetObject'?' --action '+a:''}`);
+};
+function showTraceInPanel(tr){
+  $('#trOut').innerHTML=tr.lines.map(l=>`<li class="${l.s}${/^結果/.test(l.t)?' final':''}"><span class="m">${{ok:'✓',ng:'✗',info:'・'}[l.s]}</span><span>${esc(l.t)}</span>${l.hint?`<span class="hintl">→ ${esc(l.hint)}</span>`:''}</li>`).join('')
+    +(tr.ok?'':'<li class="ng final"><span class="m">✗</span><span>結果：届かない</span></li>');
+}
+
+/* ================= 端末 ================= */
+const out=$('.t-out'), inp=$('.t-inp'), scroller=$('.t-scroll');
+let hpos=-1, lastTab='';
+function put(text,cls){ const s=document.createElement('span'); if(cls) s.className=cls; s.textContent=text; out.appendChild(s); }
+function termNote(t){ put(t+'\n','note'); scroller.scrollTop=scroller.scrollHeight; }
+function trimTerm(){ while(out.childNodes.length>1500) out.removeChild(out.firstChild); }
+function exec(line,{echo=true}={}){
+  line=line.trim();
+  if(echo){ put('[admin@ap-northeast-1 ~]$ ','pr'); put(line+'\n'); }
+  if(!line) return null;
+  if(line==='clear'){ out.textContent=''; return null; }
+  S.hist=[...S.hist.filter(x=>x!==line),line].slice(-60); hpos=-1;
+  let r; try{ r=SAA.runCli(W(),line); }catch(e){ console.error(e); r={err:'（ドリルの内部エラー）'+e.message}; }
+  if(r.err) put(r.err+'\n','err');
+  else if(r.trace){
+    const tr=r.trace;
+    for(const l of tr.lines){ put(`${{ok:'✓',ng:'✗',info:'・'}[l.s]} ${l.t}\n`,l.s==='ng'?'err':l.s==='ok'?(/^結果/.test(l.t)?'ok':''):'dim'); if(l.hint) put(`  → ${l.hint}\n`,'note'); }
+    if(!tr.ok) put('✗ 結果：届かない\n','err');
+    const tk=SAA.tokenize(line).tokens, pos=tk.slice(1).filter((x,i,a)=>!x.startsWith('--')&&a[i-1]!=='--action'), ai=tk.indexOf('--action');
+    S.build.traces=[...S.build.traces,{src:pos[0],dst:pos[1],port:tr.port,action:ai>0?tk[ai+1]:'s3:GetObject',down:[...W().down],ok:tr.ok}].slice(-40);
+    showTraceInPanel(tr);
+  }
+  else if(r.out) put(r.out+'\n');
+  trimTerm(); scroller.scrollTop=scroller.scrollHeight;
+  save(); renderDiagram(); renderTraceForm();
+  if($('#gOp').value) renderFields(false);
+  judge(false);
+  return r;
+}
+inp.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ const v=inp.value; inp.value=''; lastTab=''; exec(v); return; }
+  if(e.key==='Tab'){ e.preventDefault(); doTab(); return; }
+  if(e.key==='ArrowUp'){ e.preventDefault(); histMove(-1); return; }
+  if(e.key==='ArrowDown'){ e.preventDefault(); histMove(1); return; }
+  if(e.ctrlKey&&e.key.toLowerCase()==='l'){ e.preventDefault(); out.textContent=''; return; }
+  if(e.ctrlKey&&e.key.toLowerCase()==='c'&&inp.selectionStart===inp.selectionEnd){ e.preventDefault(); put('[admin@ap-northeast-1 ~]$ ','pr'); put(inp.value+'^C\n'); inp.value=''; return; }
+  lastTab='';
+});
+function histMove(d){ const H=S.hist; if(!H.length) return; if(hpos<0) hpos=H.length; hpos=Math.min(H.length,Math.max(0,hpos+d)); inp.value=hpos===H.length?'':H[hpos]; }
+function doTab(){
+  const pos=inp.selectionStart, before=inp.value.slice(0,pos), after=inp.value.slice(pos);
+  const c=SAA.complete(W(),before); const items=c.items;
+  if(!items.length) return;
+  if(items.length===1){ const v=items[0].v; inp.value=before.slice(0,c.from)+v+(v.endsWith('/')?'':' ')+after; lastTab=''; return; }
+  let pre=items[0].v; for(const x of items) while(!x.v.startsWith(pre)) pre=pre.slice(0,-1);
+  const cur=before.slice(c.from);
+  if(pre.length>cur.length){ inp.value=before.slice(0,c.from)+pre+after; lastTab=''; return; }
+  if(lastTab===before){ put('[admin@ap-northeast-1 ~]$ ','pr'); put(before+'\n'); put(items.map(x=>x.d?`${x.v}  (${x.d})`:x.v).join('\n')+'\n','dim'); scroller.scrollTop=scroller.scrollHeight; }
+  lastTab=before;
+}
+scroller.addEventListener('click',()=>{ if(!getSelection().toString()) inp.focus(); });
+for(const b of document.querySelectorAll('#keybar button')) b.onclick=()=>{
+  const k=b.dataset.k; inp.focus();
+  if(k==='tab') doTab(); else if(k==='up') histMove(-1); else if(k==='down') histMove(1);
+  else if(k==='c'){ put('[admin@ap-northeast-1 ~]$ ','pr'); put(inp.value+'^C\n'); inp.value=''; }
+  else { const p=inp.selectionStart; inp.value=inp.value.slice(0,p)+k+inp.value.slice(p); inp.selectionStart=inp.selectionEnd=p+k.length; }
+};
+function setTab(t){ $('#tabTerm').setAttribute('aria-selected',String(t==='term')); $('#tabGui').setAttribute('aria-selected',String(t==='gui')); $('#termBox').hidden=t!=='term'; $('#guiBox').hidden=t!=='gui'; }
+$('#tabTerm').onclick=()=>{ setTab('term'); inp.focus(); }; $('#tabGui').onclick=()=>setTab('gui');
+
+/* ================= 画面で操作 =================
+   フォームから aws コマンドを組み立て、端末と同じ処理で実行する */
+const REF={
+  vpc:w=>w.vpcs.map(v=>[v.id,`${v.name||'(名前なし)'}  ${v.cidr}`]),
+  subnet:w=>w.subnets.map(s=>[s.id,`${s.name||'(名前なし)'}  ${s.cidr}  ${s.az.slice(-2)}${w.vpcs.length>1?'  '+vpcName(w,s.vpc):''}`]),
+  sg:w=>w.sgs.map(g=>[g.id,`${g.name}${w.vpcs.length>1?'  ('+vpcName(w,g.vpc)+')':''}`]),
+  rt:w=>w.rts.map(r=>[r.id,`${r.name||(r.main?'メイン':'(名前なし)')}${r.main?'（メイン）':''}${w.vpcs.length>1?'  '+vpcName(w,r.vpc):''}`]),
+  igw:w=>w.igws.map(g=>[g.id,`${g.name||g.id}${g.vpc?'（'+vpcName(w,g.vpc)+' にアタッチ済み）':'（未アタッチ）'}`]),
+  eip:w=>w.eips.map(e=>[e.id,`${e.ip}${e.assoc?'（使用中）':''}`]),
+  nat:w=>w.nats.filter(n=>n.state!=='deleted').map(n=>[n.id,`${n.name||n.id}  ${subName(w,n.subnet)}`]),
+  inst:w=>w.instances.filter(i=>i.state==='running').map(i=>[i.id,`${i.name||'(名前なし)'}  ${i.ip}`]),
+  nacl:w=>w.nacls.map(n=>[n.id,`${n.name||n.id}${n.isDefault?'（既定）':''}`]),
+  rtassoc:w=>w.rts.flatMap(r=>r.assocs.map(a=>[a.id,`${subName(w,a.subnet)} ↔ ${r.name||r.id}`])),
+  naclassoc:w=>w.nacls.flatMap(n=>n.assocs.map(a=>[a.id,`${subName(w,a.subnet)} ↔ ${n.name||n.id}`])),
+  pcx:w=>w.pcxs.map(p=>[p.id,`${vpcName(w,p.req)} ↔ ${vpcName(w,p.acc)}（${p.status}）`]),
+  rtarget:w=>[...w.igws.filter(g=>g.vpc).map(g=>[g.id,`IGW ${g.name||g.id}`]),...w.nats.filter(n=>n.state!=='deleted').map(n=>[n.id,`NAT ${n.name||n.id}`]),...w.pcxs.map(p=>[p.id,`ピアリング ${vpcName(w,p.req)} ↔ ${vpcName(w,p.acc)}`])],
+  tg:w=>w.tgs.map(t=>[t.arn,t.name]), lb:w=>w.lbs.map(l=>[l.arn,l.name]), lt:w=>w.lts.map(l=>[l.name,l.name]), asg:w=>w.asgs.map(g=>[g.name,g.name]),
+  db:w=>w.dbs.map(d=>[d.id,d.id]), bucket:w=>w.buckets.map(b=>[b.name,b.name]), role:w=>w.roles.map(r=>[r.name,r.name]), profile:w=>w.profiles.map(p=>[p.name,p.name]),
+  policy:()=>Object.keys(SAA.MANAGED).map(a=>[a,a.split('/').pop()]), az:()=>SAA.AZS.map(a=>[a,a]),
+  gwsvc:()=>['s3','dynamodb'].map(s=>[`com.amazonaws.${SAA.REGION}.${s}`,s]),
+  ifsvc:()=>SAA.SVC_NAMES.filter(s=>s!=='dynamodb').map(s=>[`com.amazonaws.${SAA.REGION}.${s}`,s]),
+};
+const TPL={
+  vpce:(w,b)=>({Version:'2012-10-17',Statement:[{Sid:'DenyOutsideVpce',Effect:'Deny',Principal:'*',Action:'s3:*',Resource:[`arn:aws:s3:::${b}`,`arn:aws:s3:::${b}/*`],Condition:{StringNotEquals:{'aws:SourceVpce':w.endpoints.find(e=>e.svc==='s3')?.id||'vpce-XXXXXXXX'}}}]}),
+  https:(w,b)=>({Version:'2012-10-17',Statement:[{Sid:'DenyInsecure',Effect:'Deny',Principal:'*',Action:'s3:*',Resource:[`arn:aws:s3:::${b}`,`arn:aws:s3:::${b}/*`],Condition:{Bool:{'aws:SecureTransport':'false'}}}]}),
+  pub:(w,b)=>({Version:'2012-10-17',Statement:[{Sid:'PublicRead',Effect:'Allow',Principal:'*',Action:'s3:GetObject',Resource:`arn:aws:s3:::${b}/*`}]}),
+};
+const tag=rt=>({t:'tag',rt});
+const GOPS=[
+ ['VPC とサブネット',[
+  {l:'VPC を作る',c:'aws ec2 create-vpc',f:[{o:'cidr-block',l:'CIDR',t:'text',ph:'10.0.0.0/16'},tag('vpc')]},
+  {l:'サブネットを作る',c:'aws ec2 create-subnet',f:[{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},{o:'cidr-block',l:'CIDR',t:'text',ph:'10.0.3.0/24'},{o:'availability-zone',l:'AZ',t:'ref',k:'az'},tag('subnet')]},
+  {l:'VPC の DNS ホスト名を有効にする',c:'aws ec2 modify-vpc-attribute',f:[{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},{o:'enable-dns-hostnames',t:'flagon'}]},
+  {l:'パブリック IP の自動割り当て',c:'aws ec2 modify-subnet-attribute',f:[{o:'subnet-id',l:'サブネット',t:'ref',k:'subnet'},{o:'map-public-ip-on-launch',l:'自動割り当て',t:'tri',req:true}]},
+ ]],
+ ['ゲートウェイ',[
+  {l:'インターネットゲートウェイを作る',c:'aws ec2 create-internet-gateway',f:[tag('internet-gateway')]},
+  {l:'IGW を VPC にアタッチ',c:'aws ec2 attach-internet-gateway',f:[{o:'internet-gateway-id',l:'IGW',t:'ref',k:'igw'},{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'}]},
+  {l:'Elastic IP を確保',c:'aws ec2 allocate-address',f:[]},
+  {l:'NAT ゲートウェイを作る',c:'aws ec2 create-nat-gateway',f:[{o:'subnet-id',l:'置くサブネット',t:'ref',k:'subnet'},{o:'allocation-id',l:'Elastic IP',t:'ref',k:'eip'},tag('natgateway')]},
+  {l:'NAT ゲートウェイを削除',c:'aws ec2 delete-nat-gateway',f:[{o:'nat-gateway-id',l:'NAT',t:'ref',k:'nat'}]},
+ ]],
+ ['ルートテーブル',[
+  {l:'ルートテーブルを作る',c:'aws ec2 create-route-table',f:[{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},tag('route-table')]},
+  {l:'ルートを追加',c:'aws ec2 create-route',f:[{o:'route-table-id',l:'ルートテーブル',t:'ref',k:'rt'},{o:'destination-cidr-block',l:'宛先',t:'text',ph:'0.0.0.0/0'},{t:'target',l:'向け先'}]},
+  {l:'ルートを置き換える',c:'aws ec2 replace-route',f:[{o:'route-table-id',l:'ルートテーブル',t:'ref',k:'rt'},{o:'destination-cidr-block',l:'宛先',t:'text',ph:'0.0.0.0/0'},{t:'target',l:'新しい向け先'}]},
+  {l:'ルートを削除',c:'aws ec2 delete-route',f:[{o:'route-table-id',l:'ルートテーブル',t:'ref',k:'rt'},{o:'destination-cidr-block',l:'宛先',t:'text',ph:'0.0.0.0/0'}]},
+  {l:'サブネットに関連付ける',c:'aws ec2 associate-route-table',f:[{o:'route-table-id',l:'ルートテーブル',t:'ref',k:'rt'},{o:'subnet-id',l:'サブネット',t:'ref',k:'subnet'}]},
+  {l:'関連付けを付け替える',c:'aws ec2 replace-route-table-association',f:[{o:'association-id',l:'いまの関連付け',t:'ref',k:'rtassoc'},{o:'route-table-id',l:'新しいルートテーブル',t:'ref',k:'rt'}]},
+ ]],
+ ['セキュリティグループ',[
+  {l:'SG を作る',c:'aws ec2 create-security-group',f:[{o:'group-name',l:'名前',t:'text',ph:'app-sg'},{o:'description',l:'説明',t:'text',ph:'app servers'},{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'}]},
+  {l:'受信ルールを追加（CIDR から）',c:'aws ec2 authorize-security-group-ingress',f:[{o:'group-id',l:'SG',t:'ref',k:'sg'},{o:'protocol',l:'プロトコル',t:'sel',ch:[['tcp','tcp'],['udp','udp'],['-1','すべて (-1)']]},{o:'port',l:'ポート',t:'text',ph:'80 または 1024-65535',opt:true},{o:'cidr',l:'送信元 CIDR',t:'text',ph:'0.0.0.0/0'}]},
+  {l:'受信ルールを追加（SG を参照）',c:'aws ec2 authorize-security-group-ingress',f:[{o:'group-id',l:'SG',t:'ref',k:'sg'},{o:'protocol',l:'プロトコル',t:'sel',ch:[['tcp','tcp'],['udp','udp'],['-1','すべて (-1)']]},{o:'port',l:'ポート',t:'text',ph:'80',opt:true},{o:'source-group',l:'送信元の SG',t:'ref',k:'sg'}]},
+  {l:'受信ルールを削除（CIDR）',c:'aws ec2 revoke-security-group-ingress',f:[{o:'group-id',l:'SG',t:'ref',k:'sg'},{o:'protocol',l:'プロトコル',t:'sel',ch:[['tcp','tcp'],['udp','udp'],['-1','すべて (-1)']]},{o:'port',l:'ポート',t:'text',ph:'80',opt:true},{o:'cidr',l:'送信元 CIDR',t:'text',ph:'0.0.0.0/0'}]},
+  {l:'受信ルールを削除（SG）',c:'aws ec2 revoke-security-group-ingress',f:[{o:'group-id',l:'SG',t:'ref',k:'sg'},{o:'protocol',l:'プロトコル',t:'sel',ch:[['tcp','tcp'],['udp','udp'],['-1','すべて (-1)']]},{o:'port',l:'ポート',t:'text',ph:'80',opt:true},{o:'source-group',l:'送信元の SG',t:'ref',k:'sg'}]},
+ ]],
+ ['ネットワーク ACL',[
+  {l:'NACL を作る',c:'aws ec2 create-network-acl',f:[{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},tag('network-acl')]},
+  {l:'NACL のルールを追加',c:'aws ec2 create-network-acl-entry',f:[{o:'network-acl-id',l:'NACL',t:'ref',k:'nacl'},{o:'rule-number',l:'ルール番号',t:'text',ph:'100'},{t:'dir',l:'向き'},{o:'protocol',l:'プロトコル',t:'sel',ch:[['tcp','tcp'],['udp','udp'],['-1','すべて (-1)']]},{o:'port-range',l:'ポート範囲',t:'range'},{o:'cidr-block',l:'相手の CIDR',t:'text',ph:'0.0.0.0/0'},{o:'rule-action',l:'動作',t:'sel',ch:[['allow','allow（許可）'],['deny','deny（拒否）']]}]},
+  {l:'NACL のルールを削除',c:'aws ec2 delete-network-acl-entry',f:[{o:'network-acl-id',l:'NACL',t:'ref',k:'nacl'},{o:'rule-number',l:'ルール番号',t:'text',ph:'100'},{t:'dir',l:'向き'}]},
+  {l:'サブネットの NACL を付け替える',c:'aws ec2 replace-network-acl-association',f:[{o:'association-id',l:'いまの関連付け',t:'ref',k:'naclassoc'},{o:'network-acl-id',l:'新しい NACL',t:'ref',k:'nacl'}]},
+ ]],
+ ['EC2',[
+  {l:'インスタンスを起動',c:'aws ec2 run-instances',f:[{o:'image-id',t:'const',v:'ami-0a1b2c3d'},{o:'instance-type',l:'タイプ',t:'sel',ch:[['t3.micro','t3.micro'],['t3.small','t3.small'],['m7g.large','m7g.large']]},{o:'subnet-id',l:'サブネット',t:'ref',k:'subnet'},{o:'security-group-ids',l:'SG',t:'ref',k:'sg',multi:true,opt:true},{o:'associate-public-ip-address',l:'パブリック IP',t:'tri'},{o:'iam-instance-profile',l:'インスタンスプロファイル',t:'ref',k:'profile',fmt:v=>`Name=${v}`,opt:true},tag('instance')]},
+  {l:'インスタンスを終了',c:'aws ec2 terminate-instances',f:[{o:'instance-ids',l:'インスタンス',t:'ref',k:'inst',multi:true}]},
+  {l:'SG を付け替える',c:'aws ec2 modify-instance-attribute',f:[{o:'instance-id',l:'インスタンス',t:'ref',k:'inst'},{o:'groups',l:'付ける SG（すべて）',t:'ref',k:'sg',multi:true}]},
+  {l:'IAM ロールを関連付ける',c:'aws ec2 associate-iam-instance-profile',f:[{o:'instance-id',l:'インスタンス',t:'ref',k:'inst'},{o:'iam-instance-profile',l:'インスタンスプロファイル',t:'ref',k:'profile',fmt:v=>`Name=${v}`}]},
+ ]],
+ ['エンドポイントとピアリング',[
+  {l:'ゲートウェイエンドポイントを作る',c:'aws ec2 create-vpc-endpoint',f:[{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},{o:'service-name',l:'サービス',t:'ref',k:'gwsvc'},{o:'route-table-ids',l:'ルートテーブル',t:'ref',k:'rt',multi:true}]},
+  {l:'インターフェイスエンドポイントを作る',c:'aws ec2 create-vpc-endpoint',f:[{o:'vpc-endpoint-type',t:'const',v:'Interface'},{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'},{o:'service-name',l:'サービス',t:'ref',k:'ifsvc'},{o:'subnet-ids',l:'サブネット（AZ ごとに 1 つ）',t:'ref',k:'subnet',multi:true},{o:'security-group-ids',l:'SG',t:'ref',k:'sg',multi:true,opt:true}]},
+  {l:'ピアリング接続を作る',c:'aws ec2 create-vpc-peering-connection',f:[{o:'vpc-id',l:'要求側の VPC',t:'ref',k:'vpc'},{o:'peer-vpc-id',l:'相手の VPC',t:'ref',k:'vpc'}]},
+  {l:'ピアリング接続を承諾',c:'aws ec2 accept-vpc-peering-connection',f:[{o:'vpc-peering-connection-id',l:'ピアリング接続',t:'ref',k:'pcx'}]},
+ ]],
+ ['ロードバランサーと Auto Scaling',[
+  {l:'ターゲットグループを作る',c:'aws elbv2 create-target-group',f:[{o:'name',l:'名前',t:'text',ph:'web-tg'},{o:'protocol',t:'const',v:'HTTP'},{o:'port',l:'ポート',t:'text',ph:'80'},{o:'vpc-id',l:'VPC',t:'ref',k:'vpc'}]},
+  {l:'ターゲットを登録',c:'aws elbv2 register-targets',f:[{o:'target-group-arn',l:'ターゲットグループ',t:'ref',k:'tg'},{o:'targets',l:'インスタンス',t:'ref',k:'inst',multi:true,fmt:v=>`Id=${v}`}]},
+  {l:'ALB を作る',c:'aws elbv2 create-load-balancer',f:[{o:'name',l:'名前',t:'text',ph:'web-alb'},{o:'subnets',l:'サブネット（2 つ以上の AZ）',t:'ref',k:'subnet',multi:true},{o:'security-groups',l:'SG',t:'ref',k:'sg',multi:true,opt:true},{o:'scheme',l:'スキーム',t:'sel',ch:[['internet-facing','internet-facing（インターネット向け）'],['internal','internal（内部向け）']]}]},
+  {l:'ALB のサブネットを変える',c:'aws elbv2 set-subnets',f:[{o:'load-balancer-arn',l:'ALB',t:'ref',k:'lb'},{o:'subnets',l:'サブネット',t:'ref',k:'subnet',multi:true}]},
+  {l:'リスナーを作る',c:'aws elbv2 create-listener',f:[{o:'load-balancer-arn',l:'ALB',t:'ref',k:'lb'},{o:'protocol',t:'const',v:'HTTP'},{o:'port',l:'ポート',t:'text',ph:'80'},{o:'default-actions',l:'転送先',t:'ref',k:'tg',fmt:v=>`Type=forward,TargetGroupArn=${v}`}]},
+  {l:'Auto Scaling グループを作る',c:'aws autoscaling create-auto-scaling-group',f:[{o:'auto-scaling-group-name',l:'名前',t:'text',ph:'web-asg'},{o:'launch-template',l:'起動テンプレート',t:'ref',k:'lt',fmt:v=>`LaunchTemplateName=${v}`},{o:'min-size',l:'最小',t:'text',ph:'2'},{o:'max-size',l:'最大',t:'text',ph:'4'},{o:'desired-capacity',l:'希望',t:'text',ph:'2',opt:true},{o:'vpc-zone-identifier',l:'サブネット',t:'ref',k:'subnet',multi:true,join:','},{o:'target-group-arns',l:'ターゲットグループ',t:'ref',k:'tg',multi:true,opt:true}]},
+  {l:'Auto Scaling グループを更新',c:'aws autoscaling update-auto-scaling-group',f:[{o:'auto-scaling-group-name',l:'グループ',t:'ref',k:'asg'},{o:'min-size',l:'最小',t:'text',opt:true},{o:'max-size',l:'最大',t:'text',opt:true},{o:'desired-capacity',l:'希望',t:'text',opt:true}]},
+ ]],
+ ['RDS',[
+  {l:'Multi-AZ を変える',c:'aws rds modify-db-instance',f:[{o:'db-instance-identifier',l:'DB',t:'ref',k:'db'},{o:'multi-az',l:'Multi-AZ',t:'tri',req:true},{o:'apply-immediately',l:'すぐに反映する',t:'flag'}]},
+  {l:'DB の SG を付け替える',c:'aws rds modify-db-instance',f:[{o:'db-instance-identifier',l:'DB',t:'ref',k:'db'},{o:'vpc-security-group-ids',l:'SG',t:'ref',k:'sg',multi:true},{o:'apply-immediately',l:'すぐに反映する',t:'flag'}]},
+  {l:'フェイルオーバーさせる',c:'aws rds reboot-db-instance',f:[{o:'db-instance-identifier',l:'DB',t:'ref',k:'db'},{o:'force-failover',t:'flagon'}]},
+  {l:'リードレプリカを作る',c:'aws rds create-db-instance-read-replica',f:[{o:'db-instance-identifier',l:'レプリカの名前',t:'text',ph:'db1-read'},{o:'source-db-instance-identifier',l:'元の DB',t:'ref',k:'db'},{o:'availability-zone',l:'AZ',t:'ref',k:'az',opt:true}]},
+ ]],
+ ['S3',[
+  {l:'バケットポリシーを設定',c:'aws s3api put-bucket-policy',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'policy',l:'ポリシー（JSON）',t:'json'}]},
+  {l:'パブリックアクセスのブロック',c:'aws s3api put-public-access-block',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'public-access-block-configuration',l:'設定',t:'bpa'}]},
+  {l:'バージョニング',c:'aws s3api put-bucket-versioning',f:[{o:'bucket',l:'バケット',t:'ref',k:'bucket'},{o:'versioning-configuration',l:'状態',t:'sel',ch:[['Status=Enabled','有効'],['Status=Suspended','停止']]}]},
+ ]],
+ ['IAM',[
+  {l:'ロールにポリシーをアタッチ',c:'aws iam attach-role-policy',f:[{o:'role-name',l:'ロール',t:'ref',k:'role'},{o:'policy-arn',l:'管理ポリシー',t:'ref',k:'policy'}]},
+  {l:'インスタンスプロファイルを作る',c:'aws iam create-instance-profile',f:[{o:'instance-profile-name',l:'名前',t:'text',ph:'app-profile'}]},
+  {l:'プロファイルにロールを入れる',c:'aws iam add-role-to-instance-profile',f:[{o:'instance-profile-name',l:'プロファイル',t:'ref',k:'profile'},{o:'role-name',l:'ロール',t:'ref',k:'role'}]},
+ ]],
+];
+const OPS=GOPS.flatMap(([g,list])=>list.map(o=>({...o,g})));
+const qv=v=>/^[\w.\-\/:=,@+$]+$/.test(v)?v:`'${String(v).replace(/'/g,"'\\''")}'`;
+function renderGui(){
+  const sel=$('#gOp'), keep=sel.value;
+  sel.innerHTML='<option value="">操作を選ぶ…</option>'+GOPS.map(([g,list])=>`<optgroup label="${esc(g)}">${list.map(o=>`<option value="${OPS.indexOf(OPS.find(x=>x.l===o.l&&x.g===g))}">${esc(o.l)}</option>`).join('')}</optgroup>`).join('');
+  sel.value=keep; renderFields(true);
+}
+$('#gOp').onchange=()=>renderFields(true);
+function renderFields(reset){
+  const op=OPS[$('#gOp').value], box=$('#gFields'), w=W();
+  if(!op){ box.innerHTML=''; $('#gPrev').textContent=''; return; }
+  const old=reset?null:readForm();
+  let h='';
+  op.f.forEach((f,i)=>{
+    const lab=`<span>${esc(f.l||f.o)}${f.opt?'（省略可）':''}</span>`;
+    if(f.t==='const'||f.t==='flagon') return;
+    if(f.t==='text') h+=`${lab}<input data-i="${i}" placeholder="${esc(f.ph||'')}" value="${esc(f.ph&&!f.opt?f.ph:'')}">`;
+    else if(f.t==='tag') h+=`<span>Name タグ（省略可）</span><input data-i="${i}" placeholder="名前">`;
+    else if(f.t==='sel') h+=`${lab}<select data-i="${i}">${f.ch.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
+    else if(f.t==='tri') h+=`${lab}<select data-i="${i}">${f.req?'':'<option value="">指定しない</option>'}<option value="on">有効にする</option><option value="off">無効にする</option></select>`;
+    else if(f.t==='flag') h+=`${lab}<label class="inl"><input type="checkbox" data-i="${i}" checked> 付ける</label>`;
+    else if(f.t==='dir') h+=`${lab}<select data-i="${i}"><option value="ingress">受信（--ingress）</option><option value="egress">送信（--egress）</option></select>`;
+    else if(f.t==='range') h+=`${lab}<span class="inl"><input data-i="${i}" data-r="0" size="6" value="80" aria-label="開始ポート"> 〜 <input data-i="${i}" data-r="1" size="6" value="80" aria-label="終了ポート"></span>`;
+    else if(f.t==='bpa') h+=`${lab}<span class="multi">${['BlockPublicAcls','IgnorePublicAcls','BlockPublicPolicy','RestrictPublicBuckets'].map(k=>`<label><input type="checkbox" data-i="${i}" data-k="${k}" checked> ${k}</label>`).join('')}</span>`;
+    else if(f.t==='json') h+=`${lab}<span><span class="inl" style="margin-bottom:4px">雛形：<button class="btn small" data-tpl="vpce">エンドポイント経由だけ</button><button class="btn small" data-tpl="https">HTTPS 以外を拒否</button><button class="btn small" data-tpl="pub">誰でも読める</button></span><textarea data-i="${i}" spellcheck="false"></textarea></span>`;
+    else if(f.t==='target'){ const L=REF.rtarget(w); h+=`${lab}<select data-i="${i}">${L.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')||'<option value="">（向け先がありません）</option>'}</select>`; }
+    else if(f.t==='ref'){ const L=REF[f.k](w);
+      if(f.multi) h+=`${lab}<span class="multi">${L.map(([v,l])=>`<label><input type="checkbox" data-i="${i}" value="${esc(v)}"> ${esc(l)}</label>`).join('')||'<span class="note">（まだありません）</span>'}</span>`;
+      else h+=`${lab}<select data-i="${i}">${f.opt?'<option value="">指定しない</option>':''}${L.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')||'<option value="">（まだありません）</option>'}</select>`; }
+  });
+  box.innerHTML=h;
+  if(old) writeForm(old);
+  for(const el of box.querySelectorAll('input,select,textarea')){ el.oninput=updatePreview; el.onchange=updatePreview; }
+  for(const b of box.querySelectorAll('[data-tpl]')) b.onclick=()=>{ const bk=box.querySelector('select[data-i="0"]').value||'bucket'; box.querySelector('textarea').value=JSON.stringify(TPL[b.dataset.tpl](w,bk),null,2); updatePreview(); };
+  updatePreview();
+}
+function readForm(){ return [...$('#gFields').querySelectorAll('[data-i]')].map(el=>({i:el.dataset.i,r:el.dataset.r,k:el.dataset.k,v:el.type==='checkbox'?(el.value!=='on'?el.value:'')+'|'+el.checked:el.value})); }
+function writeForm(vals){ const els=[...$('#gFields').querySelectorAll('[data-i]')];
+  for(const x of vals){ const el=els.find(e=>e.dataset.i===x.i&&e.dataset.r===x.r&&e.dataset.k===x.k&&(e.type!=='checkbox'||(e.value!=='on'?e.value:'')===x.v.split('|')[0]));
+    if(!el) continue; if(el.type==='checkbox') el.checked=x.v.endsWith('|true'); else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===x.v)) el.value=x.v; } }
+function buildCmd(){
+  const op=OPS[$('#gOp').value]; if(!op) return '';
+  const box=$('#gFields'), parts=[op.c]; const one=i=>box.querySelector(`[data-i="${i}"]`);
+  op.f.forEach((f,i)=>{
+    const add=(...v)=>parts.push(`--${f.o}`,...v.map(qv));
+    if(f.t==='const') return add(f.v);
+    if(f.t==='flagon') return parts.push(`--${f.o}`);
+    if(f.t==='tag'){ const v=one(i).value.trim(); if(v) parts.push('--tag-specifications',qv(`ResourceType=${f.rt},Tags=[{Key=Name,Value=${v}}]`)); return; }
+    if(f.t==='tri'){ const v=one(i).value; if(v) parts.push(`--${v==='off'?'no-':''}${f.o}`); return; }
+    if(f.t==='flag'){ if(one(i).checked) parts.push(`--${f.o}`); return; }
+    if(f.t==='dir') return parts.push(`--${one(i).value}`);
+    if(f.t==='range'){ const [a,b]=box.querySelectorAll(`[data-i="${i}"]`); return add(`From=${a.value.trim()},To=${b.value.trim()}`); }
+    if(f.t==='bpa') return add([...box.querySelectorAll(`[data-i="${i}"]`)].map(c=>`${c.dataset.k}=${c.checked}`).join(','));
+    if(f.t==='json'){ let v=one(i).value.trim(); try{ v=JSON.stringify(JSON.parse(v)); }catch(e){} if(v) add(v); return; }
+    if(f.t==='target'){ const v=one(i).value; if(v) parts.push(v.startsWith('igw-')?'--gateway-id':v.startsWith('nat-')?'--nat-gateway-id':'--vpc-peering-connection-id',v); return; }
+    if(f.t==='ref'&&f.multi){ const vs=[...box.querySelectorAll(`[data-i="${i}"]:checked`)].map(c=>c.value).map(f.fmt||(x=>x)); if(!vs.length){ if(!f.opt) parts.push(`--${f.o}`); return; } return f.join?add(vs.join(f.join)):add(...vs); }
+    const v=(one(i)?.value||'').trim(); if(!v&&f.opt) return; add(f.fmt&&v?f.fmt(v):v);
+  });
+  return parts.join(' ');
+}
+function updatePreview(){ $('#gPrev').textContent=buildCmd(); }
+$('#gRun').onclick=()=>{ const c=buildCmd(); if(!c) return; const r=exec(c); const go=$('#gOut'); go.hidden=false;
+  go.innerHTML=`<span class="note">$ ${esc(c)}</span>\n`+(r?.err?`<span class="err">${esc(r.err)}</span>`:esc(r?.out||'（出力なし。成功しました）')); renderFields(false); };
+$('#gToTerm').onclick=()=>{ const c=buildCmd(); if(!c) return; setTab('term'); inp.value=c; inp.focus(); };
+
+/* ================= ポリシー演習 ================= */
+const KIND_LABEL={identity:'アイデンティティベースのポリシー',resource:'リソースベースのポリシー',scp:'サービスコントロールポリシー（SCP）',boundary:'アクセス許可の境界',trust:'信頼ポリシー'};
+function renderPolicy(){
+  const i=S.pol.i, ex=POLICIES[i];
+  $('#pladder').innerHTML='<p class="ph">ポリシー演習</p>'+POLICIES.map((p,k)=>`<button class="lstage${S.pol.res[k]?.done?' clear':''}" data-k="${k}" aria-current="${k===i}"><span class="no">${k+1}</span><span class="nm">${esc(p.title)}</span></button>`).join('');
+  for(const b of $('#pladder').querySelectorAll('.lstage')) b.onclick=()=>{ S.pol.i=+b.dataset.k; save(); $('#presult').innerHTML=''; renderPolicy(); };
+  $('#pticket').innerHTML=`<div class="thead"><span class="tag">ポリシー</span><span class="tno">${i+1} / ${POLICIES.length}</span>${S.pol.res[i]?.done?'<span class="state o">クリア</span>':''}</div><h3>${esc(ex.title)}</h3><p class="tbody">${ex.body}</p>
+    <p class="note">編集するのは右の<b>${KIND_LABEL[ex.edit]}</b>（${esc(ex.name)}）です。下のテストがすべて期待どおりになれば完了です。</p>`;
+  const fx=(ex.fixed||[]);
+  $('#pfixed').innerHTML=`<h3>変えられないポリシー</h3>${fx.length?fx.map(f=>`<div><b style="font-size:12.5px">${esc(f.name)}</b><pre>${esc(pj(f.doc))}</pre></div>`).join(''):'<p class="note">なし（テストごとに別のポリシーがある場合は、テストの欄に書いています）</p>'}`;
+  $('#pedTitle').textContent=`${KIND_LABEL[ex.edit]}：${ex.name}`;
+  $('#ped').value=S.pol.drafts[i]??pj(ex.start);
+  if(!$('#presult').innerHTML) $('#presult').innerHTML=testTable(ex,null);
+}
+$('#ped').oninput=()=>{ S.pol.drafts[S.pol.i]=$('#ped').value; save(); };
+$('#ped').addEventListener('keydown',e=>{ if(e.key==='Tab'){ e.preventDefault(); const t=e.target,p=t.selectionStart; t.value=t.value.slice(0,p)+'  '+t.value.slice(t.selectionEnd); t.selectionStart=t.selectionEnd=p+2; t.dispatchEvent(new Event('input')); } });
+const reqTxt=t=>`${t.p.type==='Service'?t.p.service:t.p.type==='Anonymous'?'匿名':t.p.arn}\n${t.a}\n${t.r}${t.ctx?'\n'+Object.entries(t.ctx).map(([k,v])=>`${k}=${v}`).join('\n'):''}`;
+function testTable(ex,results){
+  return `<h3>テスト</h3><table class="tests"><thead><tr><th>内容</th><th>リクエスト</th><th>期待</th><th>結果</th></tr></thead><tbody>${ex.tests.map((t,k)=>{ const r=results?.[k];
+    return `<tr class="${r?(r.decision===t.e?'pass':'fail'):''}"><td>${esc(t.t)}${t.id?`<div class="why">呼ぶ側のポリシー：${esc(t.id.map(x=>x.name).join(', '))}</div>`:''}</td><td><code style="font-size:11px;white-space:pre-wrap">${esc(reqTxt(t))}</code></td><td><span class="dec ${t.e}">${t.e}</span></td>
+      <td>${r?`<span class="dec ${r.decision}">${r.decision}</span><div class="why">${r.steps.map(s=>`<div>${{ok:'✓',ng:'✗',info:'・'}[s.s]} ${esc(s.t)}</div>`).join('')}</div>`:'—'}</td></tr>`; }).join('')}</tbody></table>`;
+}
+function runPolicy(){
+  const i=S.pol.i, ex=POLICIES[i], box=$('#presult');
+  let doc; try{ doc=JSON.parse($('#ped').value); }catch(e){ box.innerHTML=`<div class="result bad"><div class="verdict">JSON として読めません</div><div>${esc(e.message)}</div></div>`+testTable(ex,null); return; }
+  const v=SAA.validatePolicy(doc,ex.edit); if(v){ box.innerHTML=`<div class="result bad"><div class="verdict">ポリシーの書式に誤りがあります</div><div>${esc(v)}</div></div>`+testTable(ex,null); return; }
+  const mine={name:ex.name,doc}, fixedId=(ex.fixed||[]).filter(f=>!f.scp), fixedScp=(ex.fixed||[]).filter(f=>f.scp);
+  const results=ex.tests.map(t=>{
+    const sets={identity:t.id||[...fixedId],resource:null,scps:[...fixedScp],boundary:null};
+    if(ex.edit==='identity') sets.identity=[...sets.identity,mine];
+    if(ex.edit==='resource'||ex.edit==='trust') sets.resource=mine;
+    if(ex.edit==='scp') sets.scps=[...sets.scps,mine];
+    if(ex.edit==='boundary') sets.boundary=mine;
+    if(ex.edit==='trust') sets.identity=[];
+    return SAA.evalPolicy({principal:t.p,action:t.a,resource:t.r,ctx:t.ctx||{},resourceAccount:t.ra||A1},sets);
+  });
+  const pass=results.filter((r,k)=>r.decision===ex.tests[k].e).length, all=pass===ex.tests.length;
+  if(all&&!S.pol.res[i]?.done){ S.pol.res[i]={done:true}; save(); }
+  box.innerHTML=`<div class="result ${all?'good':'bad'}"><div class="verdict">${all?'すべて期待どおり':`${ex.tests.length} 件中 ${pass} 件が期待どおり`}</div>${all?`<div class="explain">${ex.explain}</div>`:''}</div>`+testTable(ex,results);
+  renderOverall(); if(all) renderPolicy();
+}
+$('#pRun').onclick=runPolicy;
+$('#pFmt').onclick=()=>{ try{ $('#ped').value=pj(JSON.parse($('#ped').value)); $('#ped').dispatchEvent(new Event('input')); }catch(e){ $('#presult').innerHTML=`<div class="result bad"><div class="verdict">JSON として読めません</div><div>${esc(e.message)}</div></div>`; } };
+$('#pAns').onclick=()=>{ $('#ped').value=pj(POLICIES[S.pol.i].answer); $('#ped').dispatchEvent(new Event('input')); };
+$('#pReset').onclick=()=>{ $('#ped').value=pj(POLICIES[S.pol.i].start); $('#ped').dispatchEvent(new Event('input')); $('#presult').innerHTML=testTable(POLICIES[S.pol.i],null); };
+
+/* ================= 四択 ================= */
+let qview=null;
+function quizPool(){ const d=S.quiz.dom; return QUIZ.map((q,i)=>i).filter(i=>d==='all'||(d==='miss'?S.quiz.res[i]&&!S.quiz.res[i].last:QUIZ[i].d===d)); }
+function renderQuiz(){
+  const pool=quizPool(); const doms=[['all','すべて'],...Object.entries(DOMAINS),['miss','間違えたもの']];
+  const answered=Object.keys(S.quiz.res).length, right=Object.values(S.quiz.res).filter(r=>r.last).length;
+  $('#qfilters').innerHTML=doms.map(([k,l])=>`<button data-d="${k}" aria-pressed="${S.quiz.dom===k}">${esc(l)}${k!=='all'&&k!=='miss'?` <small>${QUIZ.filter(q=>q.d===k).length}</small>`:''}</button>`).join('')+`<span class="qstat">解答 ${answered}/${QUIZ.length}・最後の解答で正解 ${right}</span>`;
+  for(const b of $('#qfilters').querySelectorAll('button')) b.onclick=()=>{ S.quiz.dom=b.dataset.d; S.quiz.order=null; qview=null; save(); renderQuiz(); };
+  if(!pool.length){ $('#qcard').innerHTML='<h3>この分類の問題はありません</h3><p class="note">「間違えたもの」は、最後の解答が不正解だった問題です。</p>'; return; }
+  if(!S.quiz.order||!S.quiz.order.every(i=>pool.includes(i))||S.quiz.order.length!==pool.length){ S.quiz.order=shuffle(pool); S.quiz.pos=0; save(); }
+  const qi=S.quiz.order[S.quiz.pos%S.quiz.order.length], q=QUIZ[qi];
+  if(!qview||qview.qi!==qi) qview={qi,choices:shuffle([q.a,...q.w]),pick:null};
+  const p=qview.pick;
+  $('#qcard').innerHTML=`<div class="thead"><span class="tag">${esc(DOMAINS[q.d])}</span><span class="tno">${S.quiz.pos%S.quiz.order.length+1} / ${S.quiz.order.length}</span>${S.quiz.res[qi]?`<span class="state ${S.quiz.res[qi].last?'o':'x'}">前回 ${S.quiz.res[qi].last?'正解':'不正解'}</span>`:''}</div>
+    <h3>${esc(q.q)}</h3><div class="choices">${qview.choices.map((c,i)=>`<button class="choice${p!=null?(c===q.a?' correct':c===p?' wrong':' dim'):''}" data-c="${esc(c)}"${p!=null?' disabled':''}><span class="k">${'ABCD'[i]}</span><span class="ct">${esc(c)}</span></button>`).join('')}</div>
+    ${p!=null?`<div class="result ${p===q.a?'good':'bad'}"><div class="verdict">${p===q.a?'正解':'不正解'}</div><div class="explain">${esc(q.ex)}</div></div><div class="tactions"><button class="btn primary" id="qNext">次の問題</button></div>`:''}`;
+  for(const b of $('#qcard').querySelectorAll('.choice:not(:disabled)')) b.onclick=()=>{ qview.pick=b.dataset.c; const ok=qview.pick===q.a; const prev=S.quiz.res[qi]; S.quiz.res[qi]={first:prev?prev.first:ok,last:ok}; save(); renderQuiz(); renderOverall(); };
+  const nb=$('#qNext'); if(nb) nb.onclick=()=>{ S.quiz.pos=(S.quiz.pos+1)%S.quiz.order.length; if(S.quiz.pos===0) S.quiz.order=shuffle(quizPool()); qview=null; save(); renderQuiz(); };
+}
+
+/* ================= 早見表 ================= */
+function renderSheets(){
+  if($('#sheets').innerHTML) return;
+  $('#sheets').innerHTML=SHEETS.map(s=>`<section class="panel sheet"><h3>${esc(s.h)}</h3><table><thead><tr>${s.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`).join('');
+}
+
+/* ================= 起動 ================= */
+$('#resetAll').onclick=()=>{ if(!confirm('構築演習・ポリシー演習・四択の記録と、作業中の状態をすべて消します。よろしいですか？')) return; try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); };
+(function boot(){
+  if(!STAGES[S.si]) S.si=0; if(!STAGES[S.si].steps[S.step]) S.step=0;
+  if(S.pol.i>=POLICIES.length) S.pol.i=0;
+  try{ if(!S.build||S.build.si!==S.si||!S.build.w?.vpcs) enterStep(S.si,S.step,{rebuild:true}); }catch(e){ console.error(e); enterStep(S.si,S.step,{rebuild:true}); }
+  put('AWS SAA 設計ドリルの模擬端末です。help で使えるコマンドを表示します。\n','note');
+  put('ここで作るリソースは画面の中だけのもので、実際の AWS には接続しません。\n\n','dim');
+  setMode(S.mode||'build');
+})();
+</script>
+</body>
+</html>

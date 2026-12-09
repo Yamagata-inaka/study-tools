@@ -1,6 +1,6 @@
 # 学習ツール集
 
-ネットワーク、データベース、Linux、PowerShell、基本情報技術者試験、運転免許の学科試験の学習用に作った、ブラウザで動く 8 つのツールです。
+ネットワーク、データベース、Linux、PowerShell、クラウド（AWS）、基本情報技術者試験、運転免許の学科試験の学習用に作った、ブラウザで動く 9 つのツールです。
 
 **公開ページ：** https://yamagata-inaka.github.io/study-tools/
 
@@ -12,6 +12,7 @@
 | [Linux サーバー引き継ぎコース](https://yamagata-inaka.github.io/study-tools/linux-course/) | 1 台のサーバーを 12 ステージで引き継ぐ。前の作業の上に次の課題が積み上がり、最後は障害対応 |
 | [Linux 基本操作ドリル](https://yamagata-inaka.github.io/study-tools/linux-drill/) | LinuC レベル1・LPIC-1 の範囲の操作を疑似 bash で練習する |
 | [PowerShell 修練帳](https://yamagata-inaka.github.io/study-tools/powershell-drill/) | PowerShell のコマンドからサーバー管理、リモート実行までを解説と模擬コンソールで学ぶ |
+| [AWS SAA 設計ドリル](https://yamagata-inaka.github.io/study-tools/saa-drill/) | AWS SAA の範囲の設計を、画面の操作と AWS CLI で模擬環境に組み、通信が届くか、AZ が止まっても動くかで確かめる |
 | [科目B 完走コース](https://yamagata-inaka.github.io/study-tools/kamoku-b/) | 基本情報技術者試験 科目B を 171 問・16 ステージで対策する |
 | [運転免許 学科マニュアル](https://yamagata-inaka.github.io/study-tools/menkyo-manual/) | 普通免許（AT 限定）の学科試験を、解説と○×の確認テスト、一問一答、模擬試験で対策する |
 
@@ -125,7 +126,23 @@ polkit がある端末では、一般ユーザーの `systemctl start` がドリ
 
 PowerShell の実行環境ではありません。実技の出力は用意したサンプルで、入力したコマンドは実行しません。判定や出力を実物の PowerShell と比較する検証はしていません。
 
-## 科目B 完走コース
+## AWS SAA 設計ドリル
+
+**目的：** AWS 認定ソリューションアーキテクト – アソシエイト（SAA）で問われる設計の判断を、AWS のアカウントや費用なしに、手を動かして確かめられるようにします。試験は設計を選ぶ四択ですが、「なぜその構成なら届くのか」「どこが止まると全体が止まるのか」を、自分で組んで壊して覚えます。
+
+- **画面の操作と AWS CLI の両方：** 同じ模擬環境を、疑似端末の `aws` コマンドでも、画面のフォームでも操作できます。フォームは対応する CLI のコマンドを組み立てて実行するので、画面で操作しても CLI が必ず残ります。Tab でコマンド、オプション、リソースの ID を補完できます。
+- **通信の経路を 1 段ずつ判定：** 独自の `trace` コマンドで、SG → NACL → ルートテーブル（最長一致）→ IGW・NAT ゲートウェイ・VPC エンドポイント・ピアリング → 戻りの通信、の順に評価し、どこで止まったかと直し方を表示します。NACL はステートレスとして、戻りのエフェメラルポートも調べます。
+- **AZ の障害：** 構成図のボタンで AZ を止めると、NAT ゲートウェイや ALB のノードの停止、RDS Multi-AZ のフェイルオーバー、Auto Scaling の置き換えを含めて判定し直します。
+- **状態で採点：** 打ったコマンドではなく、作られたリソースと、通信が届くかで採点します。書き方や手順が違っても、結果が正しければ正解です。
+- **IAM の評価：** 明示的な拒否 → SCP・アクセス許可の境界 → 許可 → 暗黙の拒否、の順に評価します。別のアカウントからのアクセスでは両側の許可を求めます。ポリシー変数（`${aws:PrincipalTag/…}`）と主な条件演算子に対応しています。
+- **4 つの学習形式：** 構築演習（9 ステージ、42 課題）、ポリシー演習（10 問。テストが期待どおりになるように JSON を直す）、四択（40 問、試験の 4 分野で絞り込み可）、早見表（12 表）を切り替えられます。
+- **データと画面の分離：** 模擬環境（`engine.js`）、課題と問題（`content.js`）、画面の処理（`index.html`）を分けています。
+
+**確かめたこと：** ヘッドレス Chrome の自動テストで、構築演習のすべての課題について、始めた時点では条件を満たしていないこと、模範解答で満たせること、模範解答で最後まで進めた状態ですべての課題の条件が成り立つことを確認しました。ポリシー演習は、最初のポリシーではテストが 1 件以上失敗し、模範解答ではすべて通ることを確認しました。画面の 49 の操作フォームが、CLI にあるオプションだけでコマンドを組み立てることも確認しています。
+
+**確かめていないこと：** 実物の AWS との比較はしていません。CLI の出力とエラー文は実物に近づけた近似で、リソースの ID は打ちやすいよう実物より短くしています。AWS 管理ポリシーの中身は簡略化しています。四択と早見表は、AWS の公式ドキュメントと 1 つずつ照合していません。
+
+扱う範囲は VPC、EC2、ALB、Auto Scaling、RDS、S3 のバケットポリシー、IAM ロールの一部で、IPv4 と TCP だけです。Transit Gateway、VPN、Route 53、CloudFront などは四択と早見表で扱います。リソースは作るとすぐに使える状態になり、起動を待つ時間や料金は再現していません。
 
 **目的：** 基本情報技術者試験 科目B を、易しい問題から公開問題まで順番に進めて完走できるようにします。
 
@@ -173,4 +190,4 @@ PowerShell の実行環境ではありません。実技の出力は用意した
 
 これらのファイルには、独立行政法人情報処理推進機構（IPA）が公表した試験問題とサンプル問題が含まれ、その著作権は IPA にあります。利用する場合は [IPA の案内](https://www.ipa.go.jp/shiken/faq.html)に従ってください。
 
-本リポジトリは個人の学習用制作物で、IPA、Cisco Systems、Oracle、Microsoft、LPI-Japan、Linux Professional Institute および Red Hat とは関係ありません。運転免許 学科マニュアルは、警察、運転免許試験場、教習所の公式教材ではありません。Cisco、Cisco IOS、CCNA は Cisco Systems, Inc. の商標または登録商標です。MySQL は Oracle およびその関連会社の商標または登録商標です。PowerShell、Windows は Microsoft グループの企業の商標です。LinuC は特定非営利活動法人エルピーアイジャパン（LPI-Japan）の登録商標です。LPIC は Linux Professional Institute Inc. の登録商標です。Linux は Linus Torvalds 氏の登録商標です。Red Hat、Red Hat Enterprise Linux は Red Hat, Inc. の商標または登録商標です。
+本リポジトリは個人の学習用制作物で、IPA、Cisco Systems、Oracle、Microsoft、LPI-Japan、Linux Professional Institute、Red Hat および Amazon Web Services とは関係ありません。運転免許 学科マニュアルは、警察、運転免許試験場、教習所の公式教材ではありません。Cisco、Cisco IOS、CCNA は Cisco Systems, Inc. の商標または登録商標です。MySQL は Oracle およびその関連会社の商標または登録商標です。PowerShell、Windows は Microsoft グループの企業の商標です。LinuC は特定非営利活動法人エルピーアイジャパン（LPI-Japan）の登録商標です。LPIC は Linux Professional Institute Inc. の登録商標です。Linux は Linus Torvalds 氏の登録商標です。Red Hat、Red Hat Enterprise Linux は Red Hat, Inc. の商標または登録商標です。Amazon Web Services、AWS は Amazon.com, Inc. またはその関連会社の商標です。
