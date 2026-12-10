@@ -2,6 +2,7 @@
  *
  * index.html の画面側スクリプト（$, esc, store, settings, strictFn, shuffle, Term, curTab, showTab）を使う。
  * 記録は localStorage の rtdrill.ccna.v1 に {q:{問題ID:{n,ok}}, labs:{課題ID:{best,total,done}}} で保存する。
+ * NetView（構成図・アドレス表・機器タブ・コンソール）は「通し練習」（ccna-exam.js）の実技問題でも使う。
  */
 (function(){
 "use strict";
@@ -13,10 +14,9 @@ const pct=(ok,n)=>n?Math.round(100*ok/n):null;
 const barHtml=p=>p==null?'—':`<span class="bar${p<60?' low':''}"><i style="width:${p}%"></i></span>${p}%`;
 const domOf=o=>+String(o).split('.')[0];
 const objKeys=Object.keys(OBJ);
+const CC_KIND={ISR4331:'router',C2960:'switch',PC:'pc'};
 
-/* ================= CCNA 実習 ================= */
-const lab={L:null,net:null,cons:{},terms:{},cur:null,graded:false,showAns:false,res:null};
-
+/* ================= 模擬ネットワークの画面部品 ================= */
 function termDom(name,kind){
   const el=document.createElement('div'); el.className='term'; el.hidden=true; el.dataset.dev=name;
   el.innerHTML=`<div class="term-bar"><span><span class="dot"></span>${esc(name)} - ${kind==='pc'?'コマンドプロンプト':'コンソール'}</span><span>${kind==='pc'?'help でコマンド一覧':'9600 8N1'}</span></div>`+
@@ -24,59 +24,136 @@ function termDom(name,kind){
   return el;
 }
 
+/* 構成図・アドレス表・機器タブ・コンソール・キーバーを root の中に作り、課題 L の模擬ネットワークを動かす */
+class NetView{
+  constructor(root){
+    this.root=root; this.L=null; this.net=null; this.cons={}; this.terms={}; this.cur=null; this.loading=false; this.onAfter=null;
+    root.innerHTML=`<svg class="topo" role="group" aria-label="構成図。機器を押すとその機器のコンソールに切り替わる"></svg>`+
+      `<details class="addrbox" open><summary>アドレス表</summary><div class="tablebox"><table class="stable"></table></div></details>`+
+      `<div class="devtabs" role="tablist" aria-label="操作する機器"></div><div class="terms"></div>`+
+      `<div class="keybar"><button data-k="tab">Tab</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="z">Ctrl+Z</button><button data-k="c">Ctrl+C</button></div>`+
+      `<p class="keyhelp">構成図の機器かタブを押すと、その機器のコンソールに切り替わります。<kbd>Tab</kbd> 補完　<kbd>↑</kbd><kbd>↓</kbd> 履歴　<kbd>Ctrl+Z</kbd> 設定モード終了。設定モードからの show は <code>do</code> を付けます。</p>`;
+    const q=s=>root.querySelector(s);
+    this.topo=q('.topo'); this.table=q('.addrbox table'); this.tabs=q('.devtabs'); this.box=q('.terms');
+    this.tabs.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) this.showDev(b.dataset.dev); });
+    this.topo.addEventListener('click',e=>{ const g=e.target.closest('.node'); if(g&&!g.classList.contains('hubn')) this.showDev(g.dataset.dev); });
+    this.topo.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const g=e.target.closest('.node'); if(g&&!g.classList.contains('hubn')){ e.preventDefault(); this.showDev(g.dataset.dev); } });
+    q('.keybar').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!this.cur) return;
+      const t=this.terms[this.cur], s=t.sim, k=b.dataset.k;
+      if(k==='tab') t.tab(); else if(k==='up') t.histMove(-1); else if(k==='down') t.histMove(1);
+      else if(k==='z'){ t.inp.value=''; s.ctrlZ(); } else if(k==='c'){ t.inp.value=''; s.ctrlC(); }
+      t.focus(); });
+    // ログが出た非表示の機器のタブに印を付ける
+    new MutationObserver(ms=>{ if(this.loading) return; for(const m of ms){ const el=m.target.closest&&m.target.closest('.term'); if(!el||el.dataset.dev===this.cur) continue;
+      const b=this.tabs.querySelector(`button[data-dev="${CSS.escape(el.dataset.dev)}"]`); if(b) b.classList.add('unread'); } })
+      .observe(this.box,{childList:true,subtree:true});
+  }
+  load(L){
+    this.L=L; this.loading=true;   // 開いた直後の表示では「新着」の印を付けない（最後に戻す）
+    const net=new Net(); this.net=net;
+    for(const [n,m] of L.devices) net.add(n,m);
+    // hubs: 課題の図には出すが操作しない「ただの集線装置」。中身は設定なしの 2960
+    for(const h of L.hubs||[]){ const d=net.add(h.name,'C2960'); d.hub=true; d.c.hostname=h.name; }
+    for(const [a,b] of L.links) net.link(a,b);
+    for(const h of L.hubs||[]){ net.link(`${h.dev}:${h.port}`,`${h.name}:g0/1`); h.members.forEach((m,i)=>net.link(`${h.name}:fa0/${i+1}`,m)); }
+    this.box.textContent=''; this.cons={}; this.terms={};
+    for(const [n] of L.devices){ const d=net.devs[n], el=termDom(n,d.kind); this.box.appendChild(el);
+      const t=new Term(el); this.terms[n]=t;
+      const c=d.kind==='pc'?new PcCon(net,d,t):new Con(net,d,t,strictFn); c.onAfter=()=>{ this.drawTopo(); if(this.onAfter) this.onAfter(); }; this.cons[n]=c; }
+    for(const [n,lines] of Object.entries(L.init||{})) this.cons[n].script(lines);
+    for(const [n,p] of Object.entries(L.pcs||{})){ const e=net.devs[n].eth;
+      if(p.dhcp) e.dhcp=true;
+      if(p.ip){ e.ip=p.ip; e.mask=p.mask; e.gw=p.gw||null; }
+      if(p.v6auto) e.v6auto=true;
+      if(p.v6){ const [a,l]=p.v6.split('/'); e.v6.push({a:CC.v6(a),l:+l}); e.v6gw=p.v6gw||null; } }
+    net.compute();   // 最初の計算ではログを出さない（Net.quiet）
+    for(const [n] of L.devices){
+      this.terms[n].print(net.devs[n].kind==='pc'?'help でコマンド一覧を表示します':'Press RETURN to get started.','dim');
+      this.cons[n].refresh(); }
+    this.table.innerHTML=`<thead><tr><th>機器</th><th>インタフェース</th><th>アドレス</th><th>備考</th></tr></thead><tbody>`+
+      L.table.map(r=>`<tr>${r.map((c,i)=>`<td${i===2?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+    this.tabs.innerHTML=L.devices.map(([n,m])=>`<button role="tab" data-dev="${esc(n)}" aria-selected="false"><span class="dk ${CC_KIND[m]}"></span>${esc(n)}</button>`).join('');
+    this.drawTopo();
+    // 最初に開くのは、最初の作業の対象機器（「R1, R2」なら R1）
+    const first=(L.tasks[0].on.match(/[A-Za-z0-9]+/)||[])[0];
+    this.showDev(net.devs[first]&&!net.devs[first].hub?first:L.devices.find(([,m])=>m!=='PC')[0]);
+    queueMicrotask(()=>{ this.loading=false; });   // MutationObserver の通知（先に積まれた microtask）の後に戻る
+    return this;
+  }
+  showDev(name){
+    this.cur=name;
+    for(const el of this.box.querySelectorAll('.term')) el.hidden=el.dataset.dev!==name;
+    for(const b of this.tabs.querySelectorAll('button')){ b.setAttribute('aria-selected',String(b.dataset.dev===name)); if(b.dataset.dev===name) b.classList.remove('unread'); }
+    const t=this.terms[name]; if(t){ t.scroll(); t.focus(); }
+    for(const g of this.topo.querySelectorAll('.node')) g.classList.toggle('sel',g.dataset.dev===name);
+  }
+  focus(){ const t=this.terms[this.cur]; if(t) t.focus(); }
+  /* 採点：状態を変えないよう dryRun の中で評価する。chk は真偽値か {ok,got} を返す */
+  runChecks(){
+    const net=this.net, G=makeG(net);
+    const ev=f=>{ try{ const r=net.dryRun(()=>f(G)); return r&&typeof r==='object'?{ok:!!r.ok,got:r.got}:{ok:!!r}; }
+      catch(e){ console.error(e); return {ok:false,got:'（採点中にエラー）'}; } };
+    return {tasks:this.L.tasks.map(t=>ev(t.chk)),verify:this.L.verify.map(v=>ev(v.chk))};
+  }
+  stats(){ let cmds=0,errs=0; for(const c of Object.values(this.cons)){ cmds+=c.stats.cmds; errs+=c.stats.errs||0; } return {cmds,errs}; }
+  /* 構成図（SVG） */
+  drawTopo(){
+    const SVGW=640, SVGH=250, L=this.L, net=this.net, st=net.st||{phys:{}};
+    const P={}; for(const [n,[x,y]] of Object.entries(L.pos)) P[n]=[28+x/100*(SVGW-56),22+y/100*(SVGH-50)];
+    for(const h of L.hubs||[]){ const pts=[P[h.dev],...h.members.map(m=>P[m])].filter(Boolean);
+      const mx=pts.slice(1).reduce((s,p)=>s+p[0],0)/(pts.length-1), my=pts.slice(1).reduce((s,p)=>s+p[1],0)/(pts.length-1);
+      P[h.name]=[(P[h.dev][0]+mx)/2,(P[h.dev][1]+my)/2]; }
+    const links=net.links.map(l=>({a:l.a,b:l.b}));
+    const short=p=>p==='eth0'?'':(CC.ifParse(p)||{short:p}).short;
+    const up=(e)=>{ const s=st.phys[e.dev+'|'+e.port]; return !!(s&&s.line); };
+    let s='';
+    // 同じ 2 台を結ぶ線が複数あるとき（EtherChannel など）は、線の横方向に少しずつずらす
+    const pairKey=l=>[l.a.dev,l.b.dev].sort().join('|'), pairN={}, pairI={};
+    links.forEach(l=>{ const k=pairKey(l); pairN[k]=(pairN[k]||0)+1; });
+    for(const l of links){ let A=P[l.a.dev], B=P[l.b.dev]; if(!A||!B) continue;
+      const k=pairKey(l), idx=pairI[k]=(pairI[k]||0)+1;
+      let off=0;
+      if(pairN[k]>1){ off=(idx-1-(pairN[k]-1)/2)*9; const len=Math.hypot(B[0]-A[0],B[1]-A[1])||1, ox=-(B[1]-A[1])/len*off, oy=(B[0]-A[0])/len*off;
+        A=[A[0]+ox,A[1]+oy]; B=[B[0]+ox,B[1]+oy]; }
+      const ok=up(l.a)&&up(l.b);
+      s+=`<line class="lk${ok?' up':''}" x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/>`;
+      if(idx>1) continue;   // 平行線のポート名は 1 本目にまとめて出す
+      const same=links.filter(x=>pairKey(x)===k);
+      for(const [e,F,T] of [[l.a,A,B],[l.b,B,A]]){ if(net.devs[e.dev].hub) continue;
+        const lbl=same.map(x=>short((x.a.dev===e.dev?x.a:x.b).port)).filter(Boolean).join(', '); if(!lbl) continue;
+        // 機器から少し離れた線上に置き、線の横へずらして重なりを減らす
+        const dx=T[0]-F[0], dy=T[1]-F[1], len=Math.hypot(dx,dy)||1, r=Math.min(0.45,(same.length>1?64:52)/len);
+        // 平行線は外側（ずらした向き）に出す。F→T の向きで法線が反転するので A 側か B 側かで符号を合わせる
+        const nx=-dy/len, ny=dx/len, side=off?Math.sign(off)*(F===A?1:-1)*1.5:(ny>0?-1:1);
+        const g=8+18*Math.abs(dy)/len;   // 縦に近い線ほど横へ離す（機器名と重ならないように）
+        const x=F[0]+dx*r+nx*g*side, y=F[1]+dy*r+ny*g*side+3;
+        s+=`<text class="pl" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(lbl)}</text>`; } }
+    for(const n of Object.keys(P)){ const d=net.devs[n]; if(!d) continue; const [x,y]=P[n];
+      let shape;
+      if(d.hub) shape=`<rect class="hub" x="${x-16}" y="${y-8}" width="32" height="16" rx="3"/>`;
+      else if(d.kind==='router') shape=`<circle class="rt" cx="${x}" cy="${y}" r="15"/><path class="ic" d="M${x-7} ${y-3}h14l-3-3M${x+7} ${y+3}h-14l3 3"/>`;
+      else if(d.kind==='switch') shape=`<rect class="swc" x="${x-20}" y="${y-11}" width="40" height="22" rx="3"/><path class="ic" d="M${x-10} ${y-4}h20l-3-3M${x+10} ${y+4}h-20l3 3"/>`;
+      else shape=`<rect class="pc" x="${x-13}" y="${y-10}" width="26" height="17" rx="2"/><path class="ic" d="M${x-7} ${y+11}h14"/>`;
+      const lbl=d.hub?'':`<text class="nl" x="${x}" y="${y+(d.kind==='pc'?26:d.kind==='router'?29:26)}">${esc(n)}</text>`;
+      s+=`<g class="node${d.hub?' hubn':''}${n===this.cur?' sel':''}" data-dev="${esc(n)}"${d.hub?'':' tabindex="0" role="button" aria-label="'+esc(n)+' のコンソールを開く"'}>${shape}${lbl}${d.hub?`<title>${esc(n)}（設定不要のスイッチ）</title>`:''}</g>`; }
+    this.topo.setAttribute('viewBox',`0 0 ${SVGW} ${SVGH}`);
+    this.topo.innerHTML=s;
+  }
+}
+
+/* ================= CCNA 実習 ================= */
+const lab={view:null,graded:false,showAns:false,res:null,
+  get L(){ return this.view.L; }, get net(){ return this.view.net; }, get cons(){ return this.view.cons; }, get terms(){ return this.view.terms; }, get cur(){ return this.view.cur; }};
+
 function loadLab(id){
-  const L=LABS.find(x=>x.id===id)||LABS[0]; lab.L=L; lab.graded=false; lab.showAns=false; lab.res=null;
-  lab.loading=true;   // 開いた直後の表示では「新着」の印を付けない（最後に戻す）
-  const net=new Net(); lab.net=net;
-  for(const [n,m] of L.devices) net.add(n,m);
-  // hubs: 課題の図には出すが操作しない「ただの集線装置」。中身は設定なしの 2960
-  for(const h of L.hubs||[]){ const d=net.add(h.name,'C2960'); d.hub=true; d.c.hostname=h.name; }
-  for(const [a,b] of L.links) net.link(a,b);
-  for(const h of L.hubs||[]){ net.link(`${h.dev}:${h.port}`,`${h.name}:g0/1`); h.members.forEach((m,i)=>net.link(`${h.name}:fa0/${i+1}`,m)); }
-  const box=$('#labTerms'); box.textContent=''; lab.cons={}; lab.terms={};
-  for(const [n] of L.devices){ const d=net.devs[n], el=termDom(n,d.kind); box.appendChild(el);
-    const t=new Term(el); lab.terms[n]=t;
-    const c=d.kind==='pc'?new PcCon(net,d,t):new Con(net,d,t,strictFn); c.onAfter=onAfter; lab.cons[n]=c; }
-  for(const [n,lines] of Object.entries(L.init||{})) lab.cons[n].script(lines);
-  for(const [n,p] of Object.entries(L.pcs||{})){ const e=net.devs[n].eth;
-    if(p.dhcp) e.dhcp=true;
-    if(p.ip){ e.ip=p.ip; e.mask=p.mask; e.gw=p.gw||null; }
-    if(p.v6auto) e.v6auto=true;
-    if(p.v6){ const [a,l]=p.v6.split('/'); e.v6.push({a:CC.v6(a),l:+l}); e.v6gw=p.v6gw||null; } }
-  net.compute();   // 最初の計算ではログを出さない（Net.quiet）
-  for(const [n] of L.devices){ const c=lab.cons[n];
-    lab.terms[n].print(net.devs[n].kind==='pc'?'help でコマンド一覧を表示します':'Press RETURN to get started.','dim');
-    c.refresh(); }
-  renderLab(); drawTopo(); $('#labSel').value=L.id;
-  // 最初に開くのは、最初の作業の対象機器（「R1, R2」なら R1）
-  const first=(L.tasks[0].on.match(/[A-Za-z0-9]+/)||[])[0];
-  showDev(net.devs[first]&&!net.devs[first].hub?first:L.devices.find(([,m])=>m!=='PC')[0]);
+  const L=LABS.find(x=>x.id===id)||LABS[0]; lab.graded=false; lab.showAns=false; lab.res=null;
+  lab.view.load(L);
+  renderLab(); $('#labSel').value=L.id;
   $('#labResult').hidden=true; $('#labAns').textContent='解答例を表示';
   markLab(liveOn()?runChecks():null);
-  queueMicrotask(()=>{ lab.loading=false; });   // MutationObserver の通知（先に積まれた microtask）の後に戻る
 }
-
-function showDev(name){
-  lab.cur=name;
-  for(const el of document.querySelectorAll('#labTerms .term')) el.hidden=el.dataset.dev!==name;
-  for(const b of document.querySelectorAll('#devTabs button')){ b.setAttribute('aria-selected',String(b.dataset.dev===name)); if(b.dataset.dev===name) b.classList.remove('unread'); }
-  const t=lab.terms[name]; if(t){ t.scroll(); t.focus(); }
-  for(const g of document.querySelectorAll('#topo .node')) g.classList.toggle('sel',g.dataset.dev===name);
-}
-
+const runChecks=()=>lab.view.runChecks();
 const liveOn=()=>$('#labLive').checked;
-function onAfter(){
-  drawTopo();
-  if(liveOn()||lab.graded) markLab(runChecks());
-}
-
-/* 採点：状態を変えないよう dryRun の中で評価する。chk は真偽値か {ok,got} を返す */
-function runChecks(){
-  const net=lab.net, G=makeG(net);
-  const ev=f=>{ try{ const r=net.dryRun(()=>f(G)); return r&&typeof r==='object'?{ok:!!r.ok,got:r.got}:{ok:!!r}; }
-    catch(e){ console.error(e); return {ok:false,got:'（採点中にエラー）'}; } };
-  return {tasks:lab.L.tasks.map(t=>ev(t.chk)),verify:lab.L.verify.map(v=>ev(v.chk))};
-}
 
 function renderLab(){
   const L=lab.L;
@@ -87,11 +164,7 @@ function renderLab(){
   $('#labTasks').innerHTML=L.tasks.map((t,i)=>`<li data-i="${i}"><span class="num">${i+1}</span><span class="txt"><span class="on">${esc(t.on)}</span>${t.t}</span><span class="mark"></span></li>`).join('');
   $('#labVerify').innerHTML=L.verify.map((v,i)=>`<li data-i="${i}"><span class="num">確</span><span class="txt">${esc(v.t)}</span><span class="mark"></span></li>`).join('');
   $('#labNotes').innerHTML=L.notes.map(n=>`<li>${n}</li>`).join('');
-  $('#labTable').innerHTML=`<thead><tr><th>機器</th><th>インタフェース</th><th>アドレス</th><th>備考</th></tr></thead><tbody>`+
-    L.table.map(r=>`<tr>${r.map((c,i)=>`<td${i===2?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')+'</tbody>';
-  $('#devTabs').innerHTML=L.devices.map(([n,m])=>`<button role="tab" data-dev="${esc(n)}" aria-selected="false"><span class="dk ${m==='PC'?'pc':CC_KIND[m]}"></span>${esc(n)}</button>`).join('');
 }
-const CC_KIND={ISR4331:'router',C2960:'switch',PC:'pc'};
 
 function markLab(res){
   lab.res=res;
@@ -116,58 +189,13 @@ function gradeLab(){
   const tOk=res.tasks.filter(r=>r.ok).length, vOk=res.verify.filter(r=>r.ok).length;
   const total=res.tasks.length+res.verify.length, score=tOk+vOk;
   const rec=db.labs[lab.L.id]||{best:0,total}; rec.total=total; rec.best=Math.max(rec.best||0,score); if(score===total) rec.done=true; db.labs[lab.L.id]=rec; save();
-  let cmds=0,errs=0; for(const c of Object.values(lab.cons)){ cmds+=c.stats.cmds; errs+=c.stats.errs||0; }
+  const {cmds,errs}=lab.view.stats();
   const lines=[[tOk===res.tasks.length?'good':'bad',`作業 ${tOk} / ${res.tasks.length}`],[vOk===res.verify.length?'good':'bad',`確認 ${vOk} / ${res.verify.length}（ping などで実際に確かめた結果）`],
     ['',`入力 ${cmds} 行　エラー ${errs} 回`]];
   if(score===total) lines.push(['good','すべて達成しました。「ポイント」も読んでおくと選択問題に効きます。']);
   const r=$('#labResult'); r.hidden=false;
   r.innerHTML=`<div class="score">${score}<small> / ${total}</small></div><ul>${lines.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>`;
   markLab(res); renderLabSel(); renderScope();
-}
-
-/* ---------- 構成図（SVG） ---------- */
-const SVGW=640, SVGH=250;
-function drawTopo(){
-  const L=lab.L, net=lab.net, st=net.st||{phys:{}};
-  const P={}; for(const [n,[x,y]] of Object.entries(L.pos)) P[n]=[28+x/100*(SVGW-56),22+y/100*(SVGH-50)];
-  for(const h of L.hubs||[]){ const pts=[P[h.dev],...h.members.map(m=>P[m])].filter(Boolean);
-    const mx=pts.slice(1).reduce((s,p)=>s+p[0],0)/(pts.length-1), my=pts.slice(1).reduce((s,p)=>s+p[1],0)/(pts.length-1);
-    P[h.name]=[(P[h.dev][0]+mx)/2,(P[h.dev][1]+my)/2]; }
-  const links=net.links.map(l=>({a:l.a,b:l.b}));
-  const short=p=>p==='eth0'?'':(CC.ifParse(p)||{short:p}).short;
-  const up=(e)=>{ const s=st.phys[e.dev+'|'+e.port]; return !!(s&&s.line); };
-  let s='';
-  // 同じ 2 台を結ぶ線が複数あるとき（EtherChannel など）は、線の横方向に少しずつずらす
-  const pairKey=l=>[l.a.dev,l.b.dev].sort().join('|'), pairN={}, pairI={};
-  links.forEach(l=>{ const k=pairKey(l); pairN[k]=(pairN[k]||0)+1; });
-  for(const l of links){ let A=P[l.a.dev], B=P[l.b.dev]; if(!A||!B) continue;
-    const k=pairKey(l), idx=pairI[k]=(pairI[k]||0)+1;
-    let off=0;
-    if(pairN[k]>1){ off=(idx-1-(pairN[k]-1)/2)*9; const len=Math.hypot(B[0]-A[0],B[1]-A[1])||1, ox=-(B[1]-A[1])/len*off, oy=(B[0]-A[0])/len*off;
-      A=[A[0]+ox,A[1]+oy]; B=[B[0]+ox,B[1]+oy]; }
-    const ok=up(l.a)&&up(l.b);
-    s+=`<line class="lk${ok?' up':''}" x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/>`;
-    if(idx>1) continue;   // 平行線のポート名は 1 本目にまとめて出す
-    const same=links.filter(x=>pairKey(x)===k);
-    for(const [e,F,T] of [[l.a,A,B],[l.b,B,A]]){ if(net.devs[e.dev].hub) continue;
-      const lbl=same.map(x=>short((x.a.dev===e.dev?x.a:x.b).port)).filter(Boolean).join(', '); if(!lbl) continue;
-      // 機器から少し離れた線上に置き、線の横へずらして重なりを減らす
-      const dx=T[0]-F[0], dy=T[1]-F[1], len=Math.hypot(dx,dy)||1, r=Math.min(0.45,(same.length>1?64:52)/len);
-      // 平行線は外側（ずらした向き）に出す。F→T の向きで法線が反転するので A 側か B 側かで符号を合わせる
-      const nx=-dy/len, ny=dx/len, side=off?Math.sign(off)*(F===A?1:-1)*1.5:(ny>0?-1:1);
-      const g=8+18*Math.abs(dy)/len;   // 縦に近い線ほど横へ離す（機器名と重ならないように）
-      const x=F[0]+dx*r+nx*g*side, y=F[1]+dy*r+ny*g*side+3;
-      s+=`<text class="pl" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(lbl)}</text>`; } }
-  for(const n of Object.keys(P)){ const d=net.devs[n]; if(!d) continue; const [x,y]=P[n];
-    let shape;
-    if(d.hub) shape=`<rect class="hub" x="${x-16}" y="${y-8}" width="32" height="16" rx="3"/>`;
-    else if(d.kind==='router') shape=`<circle class="rt" cx="${x}" cy="${y}" r="15"/><path class="ic" d="M${x-7} ${y-3}h14l-3-3M${x+7} ${y+3}h-14l3 3"/>`;
-    else if(d.kind==='switch') shape=`<rect class="swc" x="${x-20}" y="${y-11}" width="40" height="22" rx="3"/><path class="ic" d="M${x-10} ${y-4}h20l-3-3M${x+10} ${y+4}h-20l3 3"/>`;
-    else shape=`<rect class="pc" x="${x-13}" y="${y-10}" width="26" height="17" rx="2"/><path class="ic" d="M${x-7} ${y+11}h14"/>`;
-    const lbl=d.hub?'':`<text class="nl" x="${x}" y="${y+(d.kind==='pc'?26:d.kind==='router'?29:26)}">${esc(n)}</text>`;
-    s+=`<g class="node${d.hub?' hubn':''}${n===lab.cur?' sel':''}" data-dev="${esc(n)}"${d.hub?'':' tabindex="0" role="button" aria-label="'+esc(n)+' のコンソールを開く"'}>${shape}${lbl}${d.hub?`<title>${esc(n)}（設定不要のスイッチ）</title>`:''}</g>`; }
-  $('#topo').setAttribute('viewBox',`0 0 ${SVGW} ${SVGH}`);
-  $('#topo').innerHTML=s;
 }
 
 function renderLabSel(){
@@ -177,6 +205,8 @@ function renderLabSel(){
 }
 
 function initLab(){
+  lab.view=new NetView($('#labView'));
+  lab.view.onAfter=()=>{ if(liveOn()||lab.graded) markLab(runChecks()); };
   renderLabSel();
   $('#labSel').addEventListener('change',e=>loadLab(e.target.value));
   $('#labReset').addEventListener('click',()=>loadLab(lab.L.id));
@@ -184,19 +214,6 @@ function initLab(){
   $('#labLive').checked=store.get('rtdrill.ccna.live',false);
   $('#labLive').addEventListener('change',e=>{ store.set('rtdrill.ccna.live',e.target.checked); markLab(e.target.checked||lab.graded?runChecks():null); });
   $('#labAns').addEventListener('click',e=>{ lab.showAns=!lab.showAns; e.target.textContent=lab.showAns?'解答例を隠す':'解答例を表示'; markLab(lab.res); });
-  $('#devTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) showDev(b.dataset.dev); });
-  const topo=$('#topo');
-  topo.addEventListener('click',e=>{ const g=e.target.closest('.node'); if(g&&!g.classList.contains('hubn')) showDev(g.dataset.dev); });
-  topo.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const g=e.target.closest('.node'); if(g&&!g.classList.contains('hubn')){ e.preventDefault(); showDev(g.dataset.dev); } });
-  $('#labKeys').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!lab.cur) return;
-    const t=lab.terms[lab.cur], s=t.sim, k=b.dataset.k;
-    if(k==='tab') t.tab(); else if(k==='up') t.histMove(-1); else if(k==='down') t.histMove(1);
-    else if(k==='z'){ t.inp.value=''; s.ctrlZ(); } else if(k==='c'){ t.inp.value=''; s.ctrlC(); }
-    t.focus(); });
-  // ログが出た非表示の機器のタブに印を付ける
-  const mo=new MutationObserver(ms=>{ if(lab.loading) return; for(const m of ms){ const el=m.target.closest&&m.target.closest('.term'); if(!el||el.dataset.dev===lab.cur) continue;
-    const b=document.querySelector(`#devTabs button[data-dev="${CSS.escape(el.dataset.dev)}"]`); if(b) b.classList.add('unread'); } });
-  mo.observe($('#labTerms'),{childList:true,subtree:true});
   loadLab(LABS[0].id);
 }
 
@@ -258,7 +275,7 @@ function submit(){
   $('#cqSubmit').hidden=true; $('#cqNext').hidden=false; $('#cqScore').textContent=`今回 ${qz.sOk} / ${qz.sN}`; renderQStats();
 }
 
-/* 模擬試験：分野の比率（20/20/25/10/15/10）で出題数を割り振る */
+/* 分野の比率（20/20/25/10/15/10）で n 問を割り振る。通し練習（ccna-exam.js）でも使う */
 function buildExam(n){
   const cnt=DOMAINS.map(d=>Math.floor(n*d.w/100)); let rest=n-cnt.reduce((a,b)=>a+b,0);
   const order=DOMAINS.map((d,i)=>[n*d.w/100-cnt[i],i]).sort((a,b)=>b[0]-a[0]); for(let k=0;rest>0;k++,rest--) cnt[order[k%order.length][1]]++;
@@ -275,6 +292,10 @@ function startExam(){
 function tickExam(){ const E=qz.exam; if(!E) return; const ms=Math.max(0,E.end-Date.now()), s=Math.ceil(ms/1000);
   $('#cqTimer').textContent=`残り ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; if(ms<=0) finishExam(true); }
 function setExamUi(on){ $('#cqMode').disabled=on; $('#cqDom').disabled=on; $('#cqCount').disabled=on; $('#cqStart').hidden=on||qz.mode!=='exam'; $('#cqStop').hidden=!on; if(!on) $('#cqTimer').textContent=''; }
+/* 間違えた選択問題の振り返り（通し練習の結果画面でも使う） */
+function reviewHtml(c,a){ const {inst,choices}=c, mine=a?a.sel.map(j=>choices[j]):[];
+  return `<div class="review"><div class="qcat">${esc(inst.o)} ${esc(OBJ[inst.o]||'')}</div><p>${inst.q}</p>${inst.ex?`<pre class="exhibit">${esc(inst.ex)}</pre>`:''}`+
+    `<p class="mine">あなたの回答：${mine.length?mine.map(esc).join(' ／ '):'（未回答）'}</p><p class="right">正解：${c.a.map(esc).join(' ／ ')}</p><p class="why">${esc(inst.x)}</p></div>`; }
 function finishExam(timeout){
   const E=qz.exam; if(!E) return; clearInterval(qz.tick); qz.exam=null; setExamUi(false); $('#cqCard').hidden=true;
   const N=E.list.length, ok=E.ans.filter(a=>a.ok).length;
@@ -285,9 +306,7 @@ function finishExam(timeout){
   box.innerHTML=`<div class="result"><div class="score">${pct(ok,N)}<small> %　${ok} / ${N} 問正解${timeout?'（時間切れ）':''}</small></div>`+
     `<ul><li>未回答 ${N-E.ans.length} 問は不正解として数えています。</li><li>Cisco は合格点を公表していません。分野ごとの弱いところを見る目安にしてください。</li></ul></div>`+
     `<div class="tablebox"><table class="stable"><thead><tr><th>分野</th><th>正解</th><th>正解率</th></tr></thead><tbody>${rows}</tbody></table></div>`+
-    (wrong.length?`<h2 style="margin-top:8px">間違えた問題（${wrong.length}）</h2>`+wrong.map(o=>{ const {inst,choices}=o.c, mine=o.a?o.a.sel.map(j=>choices[j]):[];
-      return `<div class="review"><div class="qcat">${esc(inst.o)} ${esc(OBJ[inst.o]||'')}</div><p>${inst.q}</p>${inst.ex?`<pre class="exhibit">${esc(inst.ex)}</pre>`:''}`+
-        `<p class="mine">あなたの回答：${mine.length?mine.map(esc).join(' ／ '):'（未回答）'}</p><p class="right">正解：${o.c.a.map(esc).join(' ／ ')}</p><p class="why">${esc(inst.x)}</p></div>`; }).join(''):'')+
+    (wrong.length?`<h2 style="margin-top:8px">間違えた問題（${wrong.length}）</h2>`+wrong.map(o=>reviewHtml(o.c,o.a)).join(''):'')+
     `<div class="factions"><button class="btn primary" id="cqAgain">もう一度受ける</button><button class="btn" id="cqToPractice">練習に戻る</button></div>`;
   $('#cqAgain').addEventListener('click',startExam);
   $('#cqToPractice').addEventListener('click',()=>{ $('#cqMode').value='practice'; setMode('practice'); });
@@ -362,13 +381,15 @@ function initScope(){
 
 /* ================= タブ切り替え時 ================= */
 let started=false;
+const hooks=[];   // 他のファイル（ccna-exam.js）がタブ切り替えを受け取る
 function show(name){
-  if(name==='lab'&&lab.cur) setTimeout(()=>lab.terms[lab.cur]&&lab.terms[lab.cur].focus(),0);
+  if(name==='lab'&&lab.view) setTimeout(()=>lab.view.focus(),0);
   if(name==='ccna'&&!qz.cur&&qz.mode==='practice') nextPractice();
   if(name==='scope') renderScope();
+  hooks.forEach(f=>f(name));
 }
 function init(){ if(started) return; started=true; initLab(); initQuiz(); initScope(); }
 init();
-window.CCNA_UI={show,loadLab,lab,qz,POOL,runChecks};
+window.CCNA_UI={show,hooks,loadLab,lab,qz,POOL,runChecks,NetView,instance,buildExam,record,reviewHtml,renderScope,pct,barHtml,domOf};
 if(['lab','ccna','scope'].includes(curTab)) show(curTab);
 })();

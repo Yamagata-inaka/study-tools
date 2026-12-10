@@ -239,6 +239,25 @@ select:disabled{ opacity:.6; }
 .stable.scope tr.dom th{ background:var(--bg); color:var(--ink); font-weight:700; font-size:13px; }
 .stable small{ color:var(--muted); }
 
+/* 通し練習（本番形式の模擬試験。ccna-exam.js） */
+.exstart{ max-width:820px; }
+.exstart h2{ font-size:17px; }
+.exrules{ margin:0; padding-left:1.2em; font-size:13.5px; display:flex; flex-direction:column; gap:4px; }
+.exstart .ctrls{ margin:0; }
+.exhead{ position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--bg); padding:8px 0; margin-bottom:12px; border-bottom:1px solid var(--line); }
+.exno{ font-family:var(--f-mono); font-variant-numeric:tabular-nums; font-weight:600; }
+.exprog{ flex:1 1 120px; height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
+.exprog i{ display:block; height:100%; background:var(--cable); transition:width .2s; }
+.exhead .timer{ margin-left:0; font-size:14px; color:var(--ink); }
+.exhead .timer.low{ color:var(--ng); font-weight:700; }
+#exMcq{ max-width:820px; }
+#exSim .sheet-head b{ white-space:nowrap; }
+@media (min-width:881px){ #exSim .sheet{ top:60px; max-height:calc(100vh - 72px); } }   /* 上に固定した試験の見出しの下に収める */
+.btn.warnbtn{ border-color:var(--warn); color:var(--warn); background:var(--paper); }
+.examres h2{ margin-top:8px; }
+.simrev .items li{ grid-template-columns:1.6em minmax(0,1fr) 0; }
+.simrev .items li.ok .num{ color:var(--ok); } .simrev .items li.ng .num{ color:var(--ng); }
+
 @media (max-width:880px){
   .exam,.flash{ grid-template-columns:minmax(0,1fr); }
   .sheet{ position:static; max-height:none; }
@@ -269,49 +288,8 @@ select:disabled{ opacity:.6; }
     <button role="tab" data-tab="scope" aria-selected="false">出題範囲</button>
   </nav>
 
-  <!-- 通し練習 -->
-  <section id="tab-exam" class="panel">
-    <div class="exam">
-      <aside class="sheet">
-        <div class="sheet-head"><b id="sheetTitle">練習問題１</b></div>
-        <div class="ctrls">
-          <select id="prob" aria-label="問題">
-            <option value="0">練習問題１</option>
-            <option value="1">練習問題２</option>
-            <option value="2">練習問題３</option>
-            <option value="r">ランダム（値を毎回変える）</option>
-          </select>
-          <button class="btn" id="restart">最初から</button>
-          <span class="timer" id="timer">00:00</span>
-        </div>
-        <div class="ctrls">
-          <label class="livebox"><input type="checkbox" id="live">途中の判定を表示</label>
-          <label class="livebox"><input type="checkbox" id="withTp">transport input telnet も採点</label>
-          <button class="btn primary" id="gradeBtn" style="margin-left:auto">採点する</button>
-        </div>
-        <div class="result" id="result" hidden></div>
-        <p class="pre-note" id="preNote"></p>
-        <ul class="items" id="items"></ul>
-        <ul class="notes">
-          <li>※ <code>service password-encryption</code> は使わない</li>
-          <li>※ 設定の順序は自由</li>
-          <li>※ 設定後に running-config で内容を確認する</li>
-          <li>※ 最後に running-config を表示してから「採点する」を押す</li>
-        </ul>
-      </aside>
-      <div class="console">
-        <div class="term" id="term1">
-          <div class="term-bar"><span><span class="dot"></span>COM3 - Tera Term VT</span><span>9600 8N1</span></div>
-          <div class="t-scroll"><pre class="t-out"></pre><div class="t-in"><span class="t-pr"></span><input class="t-inp" id="inp1" aria-label="コマンド入力" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>
-        </div>
-        <div class="keybar" data-for="1">
-          <button data-k="tab">Tab</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="z">Ctrl+Z</button><button data-k="c">Ctrl+C</button><button data-k="skip" id="skipBtn">起動をスキップ</button>
-        </div>
-        <p class="keyhelp"><kbd>Tab</kbd> 補完　<kbd>↑</kbd><kbd>↓</kbd> 履歴　<kbd>Ctrl+Z</kbd> 設定モード終了　<kbd>Ctrl+C</kbd> ダイアログ中断　<kbd>--More--</kbd> 中は <kbd>Space</kbd> 次ページ・<kbd>Enter</kbd> 1行・他のキーで中断</p>
-        <div class="tip" id="tip" hidden><b>名前解決で待たされています。</b> 打ち間違えた単語をホスト名とみなして DNS に問い合わせています（実機では長いと数十秒）。⑤ <code>no ip domain-lookup</code> を先に入れておくと、この待ちが出なくなります。</div>
-      </div>
-    </div>
-  </section>
+  <!-- 通し練習（CCNA 本番形式の模擬試験。画面は ccna-exam.js が作る） -->
+  <section id="tab-exam" class="panel"><div id="exRoot"></div></section>
 
   <!-- 一問一答 -->
   <section id="tab-flash" class="panel" hidden>
@@ -443,16 +421,7 @@ select:disabled{ opacity:.6; }
         <ul class="items" id="labVerify"></ul>
         <details class="labnotes"><summary>ポイント（解説）</summary><ul id="labNotes"></ul></details>
       </aside>
-      <div class="console">
-        <svg id="topo" class="topo" role="group" aria-label="構成図。機器を押すとその機器のコンソールに切り替わる"></svg>
-        <details class="addrbox" open><summary>アドレス表</summary><div class="tablebox"><table class="stable" id="labTable"></table></div></details>
-        <div class="devtabs" id="devTabs" role="tablist" aria-label="操作する機器"></div>
-        <div id="labTerms"></div>
-        <div class="keybar" id="labKeys">
-          <button data-k="tab">Tab</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="z">Ctrl+Z</button><button data-k="c">Ctrl+C</button>
-        </div>
-        <p class="keyhelp">構成図の機器かタブを押すと、その機器のコンソールに切り替わります。<kbd>Tab</kbd> 補完　<kbd>↑</kbd><kbd>↓</kbd> 履歴　<kbd>Ctrl+Z</kbd> 設定モード終了。設定モードからの show は <code>do</code> を付けます。</p>
-      </div>
+      <div class="console" id="labView"></div>
     </div>
   </section>
 
@@ -939,50 +908,6 @@ function randomProblem(){
 }
 /* 項目の内部番号は 6〜20。画面には ①〜⑮ として表示する */
 const circ=n=>String.fromCharCode(0x2460+n-6);
-const EXPECT={
-  6:P=>['[yes/no]: no'],
-  7:P=>[`(config)# hostname ${P.host}`],
-  8:P=>[`(config)# enable secret ${P.strong}`],
-  9:P=>[`(config)# enable password ${P.weak}`],
-  10:()=>['(config)# no ip domain-lookup'],
-  11:()=>['(config)# line console 0','(config-line)# login'],
-  12:P=>['(config)# line console 0',`(config-line)# password ${P.conpw}`],
-  13:()=>['(config)# line console 0','(config-line)# exec-timeout 0 0'],
-  14:()=>['(config)# line console 0','(config-line)# logging synchronous'],
-  15:()=>['(config)# line vty 0 4','(config-line)# login'],
-  16:P=>['(config)# line vty 0 4',`(config-line)# password ${P.vtypw}`],
-  17:P=>['(config)# interface gigabitethernet 0/0/0',`(config-if)# ip address ${P.ip} ${P.mask}`],
-  18:()=>['(config)# interface gigabitethernet 0/0/0','(config-if)# no shutdown'],
-  19:P=>['(config)# interface gigabitethernet 0/0/0',`(config-if)# description ${P.desc}`],
-  20:P=>[`(config)# banner motd #${P.banner}#`],
-  21:()=>['(config)# line vty 0 4','(config-line)# transport input telnet']};
-function gradeExam(sim,P){
-  const c=sim.cfg, i0=c.ifs['0/0/0'], res={};
-  const pv=p=>!p?'未設定':p.enc?`暗号化済み（7 ${p.t7}）`:p.v;
-  const encNote=p=>p&&p.enc?'暗号化されています（service password-encryption を打った）':null;
-  const set=(n,ok,got,note)=>{ res[n]={ok:!!ok,got,note:note||null}; };
-  const d=sim.flags.dialog;
-  set(6,d==='no'||d==='ctrlc',d==null?'未回答':d==='yes'?'yes と回答（セットアップモード）':d==='ctrlc'?'Ctrl+C で中断':'no',d==='ctrlc'?'結果は同じですが、通常は no と答えます':null);
-  set(7,c.hostname===P.host,c.hostname);
-  const swap=c.secret&&c.enpw&&c.secret.v===P.weak&&c.enpw.v===P.strong?'secret と password が逆です':null;
-  set(8,c.secret&&c.secret.v===P.strong,c.secret?`enable secret ${c.secret.v}`:'未設定',swap);
-  set(9,c.enpw&&!c.enpw.enc&&c.enpw.v===P.weak,c.enpw?`enable password ${pv(c.enpw)}`:'未設定',swap||encNote(c.enpw));
-  set(10,!c.domainLookup,c.domainLookup?'名前解決が有効のまま':'no ip domain lookup');
-  set(11,c.con.login,c.con.login?'login':'login なし');
-  set(12,c.con.pw&&!c.con.pw.enc&&c.con.pw.v===P.conpw,pv(c.con.pw),encNote(c.con.pw));
-  const et=c.con.et; set(13,et&&et[0]===0&&et[1]===0,et?`exec-timeout ${et[0]} ${et[1]}`:'未設定（既定は10分でログアウト）');
-  set(14,c.con.ls,c.con.ls?'logging synchronous':'未設定');
-  set(15,c.vty.login,c.vty.login?'login':'login なし');
-  set(16,c.vty.pw&&!c.vty.pw.enc&&c.vty.pw.v===P.vtypw,pv(c.vty.pw),encNote(c.vty.pw));
-  set(17,i0.ip===P.ip&&i0.mask===P.mask,i0.ip?`${i0.ip} ${i0.mask}`:'no ip address');
-  set(18,!i0.shut,i0.shut?'shutdown のまま':'no shutdown');
-  set(19,i0.desc===P.desc,i0.desc==null?'未設定':i0.desc);
-  const b=c.banner; const bok=b!=null&&b.trim()===P.banner;
-  set(20,bok,b==null?'未設定':`^C${b}^C`,bok&&b!==P.banner?'本文の前後に空白が入っています':null);
-  if(sim.withTp){ const ti=c.vty.ti; set(21,ti&&(ti.includes('telnet')||ti.includes('all')),ti?`transport input ${ti.join(' ')}`:'未設定',ti&&ti.includes('all')?'all でも Telnet は通りますが、指定どおりなら telnet':null); }
-  return res;
-}
-
 /* ================= 一問一答の出題データ ================= */
 const CFG=['config','line-con','line-vty','if'];
 const ENTER={con:'line console 0',vty:'line vty 0 4',if:'interface gigabitethernet 0/0/0'};
@@ -1083,7 +1008,7 @@ class Term{
 /* キーバー（スマホ用） */
 document.querySelectorAll('.keybar[data-for]').forEach(bar=>{
   bar.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
-    const t=bar.dataset.for==='1'?term1:term2, s=t.sim, k=b.dataset.k;
+    const t=term2, s=t.sim, k=b.dataset.k;
     if(k==='tab') t.tab(); else if(k==='up') t.histMove(-1); else if(k==='down') t.histMove(1);
     else if(k==='z'){ t.inp.value=''; s.ctrlZ(); } else if(k==='c'){ t.inp.value=''; s.ctrlC(); } else if(k==='skip') s.skipBoot();
     t.focus(); });
@@ -1104,73 +1029,6 @@ function showTab(name){ if(!TABS.includes(name)) name='exam'; curTab=name;
 document.querySelector('.tabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const n=b.dataset.tab;
   if(location.hash!=='#'+n) location.hash=n; else showTab(n); });
 window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
-
-/* ================= 通し練習 ================= */
-const term1=new Term($('#term1')); const sim1=new Sim(term1,strictFn);
-const ITEMS=[
-  {n:6,t:P=>'初期設定ダイアログに入らずに起動する'},
-  {n:7,t:P=>`ホスト名を <span class="v">${esc(P.host)}</span> にする`},
-  {n:8,t:P=>`・ハッシュ化される方: <span class="v">${esc(P.strong)}</span>`,group:'特権モードのパスワードを 2 種類設定する'},
-  {n:9,t:P=>`・平文で保存される方: <span class="v">${esc(P.weak)}</span>`},
-  {n:10,t:()=>'DNS による名前解決を無効にする'},
-  {n:11,t:()=>'コンソール接続のパスワード認証を有効にする'},
-  {n:12,t:P=>`コンソールのパスワードを <span class="v">${esc(P.conpw)}</span> にする`},
-  {n:13,t:()=>'コンソールの自動ログアウトを無効にする'},
-  {n:14,t:()=>'ログ表示で入力中の行が途切れないようにする'},
-  {n:15,t:()=>'VTY 接続のパスワード認証を有効にする'},
-  {n:16,t:P=>`VTY のパスワードを <span class="v">${esc(P.vtypw)}</span> にする`},
-  {n:17,t:P=>`gi 0/0/0 に IP アドレスを設定する<br>アドレス <span class="v">${esc(P.ip)}</span><br>マスク <span class="v">${esc(P.mask)}</span>`},
-  {n:18,t:()=>'gi 0/0/0 を有効にする'},
-  {n:19,t:P=>`gi 0/0/0 の説明文を <span class="v">${esc(P.desc)}</span> にする`},
-  {n:20,t:P=>`ログイン時のバナー（MOTD）を <span class="v">${esc(P.banner)}</span> にする`}];
-const PRE_NOTE='ケーブル接続と電源投入は省略し、起動メッセージの後から始めます。';
-const exam={P:PROBLEMS[0],start:0,end:null,graded:false,tick:null};
-function renderSheet(){
-  const P=exam.P; $('#sheetTitle').textContent=P.name;
-  $('#preNote').textContent=PRE_NOTE;
-  $('#items').innerHTML=ITEMS.map(it=>(it.group?`<li><span class="group">${it.group}</span></li>`:'')+
-    `<li data-n="${it.n}"><span class="num">${circ(it.n)}</span><span class="txt">${it.t(P)}</span><span class="mark"></span></li>`).join('')+
-    (sim1.withTp?`<li><span class="group">追加項目</span></li><li data-n="21"><span class="num">追</span><span class="txt">VTY で Telnet 接続を受け付けるようにする</span><span class="mark"></span></li>`:'');
-}
-function markItems(res,showFix){
-  for(const li of document.querySelectorAll('#items li[data-n]')){
-    const n=+li.dataset.n, r=res&&res[n]; li.classList.remove('ok','ng'); li.querySelector('.mark').textContent='';
-    const old=li.querySelector('.fix'); if(old) old.remove();
-    if(!r) continue;
-    li.classList.add(r.ok?'ok':'ng'); li.querySelector('.mark').textContent=r.ok?'○':'×';
-    if(showFix&&(!r.ok||r.note)){ const d=document.createElement('div'); d.className='fix';
-      d.innerHTML=(!r.ok?`<span class="got">入力結果: ${esc(r.got)}</span>`:'')+(r.note?`<span>${esc(r.note)}</span>`:'')+
-        (!r.ok?EXPECT[n](exam.P).map(x=>`<code>${esc(x)}</code>`).join(''):'');
-      li.appendChild(d); }
-  }
-}
-const fmtTime=ms=>{ const s=Math.floor(ms/1000); return pad2(Math.floor(s/60))+':'+pad2(s%60); };
-function startExam(){
-  const v=$('#prob').value; exam.P=v==='r'?randomProblem():PROBLEMS[+v];
-  exam.graded=false; exam.end=null; exam.start=Date.now(); $('#result').hidden=true; $('#tip').hidden=true; $('#skipBtn').hidden=false;
-  renderSheet(); markItems(null); sim1.reset(); term1.hist=[]; term1.hi=0; sim1.boot();
-}
-sim1.onAfter=()=>{ if(!sim1.booting) $('#skipBtn').hidden=true; if($('#live').checked&&!exam.graded) markItems(gradeExam(sim1,exam.P),false); };
-sim1.onLookup=()=>{ $('#tip').hidden=false; };
-$('#live').addEventListener('change',()=>{ if(!exam.graded) markItems($('#live').checked?gradeExam(sim1,exam.P):null,false); });
-$('#prob').addEventListener('change',startExam);
-const tpBox=$('#withTp'); tpBox.checked=store.get('rtdrill.withTp',false); sim1.withTp=tpBox.checked;
-tpBox.addEventListener('change',()=>{ sim1.withTp=tpBox.checked; store.set('rtdrill.withTp',tpBox.checked); renderSheet();
-  if(exam.graded) $('#gradeBtn').click(); else markItems($('#live').checked?gradeExam(sim1,exam.P):null,false); });
-$('#restart').addEventListener('click',()=>{ startExam(); term1.focus(); });
-$('#gradeBtn').addEventListener('click',()=>{
-  const res=gradeExam(sim1,exam.P); exam.graded=true; exam.end=Date.now();
-  const score=Object.values(res).filter(r=>r.ok).length;
-  const c=sim1.cfg, checks=[];
-  checks.push(sim1.flags.lastShowRun?['good','○ running-config を表示した状態で終了']:['bad','× 最後に show running-config を表示していない']);
-  if(c.spe||sim1.flags.speEver) checks.push(['bad','× service password-encryption を設定した（この課題では使わない設定です）']);
-  if(c.vty2) checks.push(['','△ line vty 5 15 も作成されています（この課題では不要です）']);
-  checks.push(['',`所要 ${fmtTime(exam.end-exam.start)}　入力 ${sim1.stats.cmds} 行　エラー ${sim1.stats.errs} 回`]);
-  const r=$('#result'); r.hidden=false;
-  r.innerHTML=`<div class="score">${score}<small> / ${sim1.withTp?16:15}</small></div><ul>${checks.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>`;
-  markItems(res,true); r.scrollIntoView({block:'nearest',behavior:'smooth'});
-});
-exam.tick=setInterval(()=>{ $('#timer').textContent=fmtTime((exam.end||Date.now())-exam.start); },500);
 
 /* ================= 一問一答 ================= */
 const term2=new Term($('#term2')); const sim2=new Sim(term2,strictFn);
@@ -1398,7 +1256,6 @@ qreset.addEventListener('click',()=>{ if(qreset.dataset.armed){ Object.keys(qsta
 /* 起動 */
 renderQStats();
 renderStats();
-startExam();
 showTab(location.hash.slice(1));
 </script>
 <!-- CCNA 対策（実習のシミュレータ・課題・問題集・画面） -->
@@ -1406,5 +1263,6 @@ showTab(location.hash.slice(1));
 <script src="ccna-labs.js"></script>
 <script src="ccna-quiz.js"></script>
 <script src="ccna-ui.js"></script>
+<script src="ccna-exam.js"></script>
 
 </body></html>
